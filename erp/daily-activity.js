@@ -1,0 +1,8 @@
+(function(root){"use strict";
+const activities=["setting","production","waiting","stopped","idle"];
+function validate(report){if(!report||!Array.isArray(report.machines)||report.machines.length<1||report.machines.length>2||new Set(report.machines.map(m=>m.machine)).size!==report.machines.length)throw Error("One or two distinct assigned machines required");
+const interval=x=>{if(!Number.isSafeInteger(x.start)||!Number.isSafeInteger(x.end)||x.end<=x.start)throw Error("Invalid start/end time");return (x.end-x.start)/60000};
+const qty=x=>{if(!Number.isSafeInteger(x)||x<0)throw Error("Invalid quantity");return x};
+return report.machines.map(m=>{if(!m.machine||!m.job||!m.side)throw Error("Assigned machine/job/side required");const periods=[...(m.activities||[])].sort((a,b)=>a.start-b.start);const totals={setting:0,production:0,waiting:0,stopped:0,idle:0};periods.forEach((p,i)=>{if(!activities.includes(p.type)||i&&p.start<periods[i-1].end)throw Error("Overlapping or invalid machine activity");totals[p.type]+=interval(p)});const problems=(m.problems||[]).map(p=>{if(!String(p.reason||"").trim())throw Error("Problem reason required");return {...p,minutes:interval(p)}});const work=(m.additionalWork||[]).map(w=>{if(!String(w.type||"").trim())throw Error("Work type required");return {...w,quantity:qty(w.quantity),minutes:interval(w)}});return {machine:m.machine,job:m.job,side:m.side,totals,problems,additionalWork:work,newInserts:qty(m.newInserts||0),rotations:qty(m.rotations||0),quantity:qty(m.quantity||0)};});}
+const api={validate};if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.SRUDailyActivity=api;
+})(globalThis);
