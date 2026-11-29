@@ -1,0 +1,4 @@
+(function(root){"use strict";
+function create(input,allowedMachines){const name=String(input.name||"").trim(),code=String(input.code||"").trim().toUpperCase(),phone=String(input.phone||"").replace(/[\s-]/g,"").replace(/^\+91/,"");if(!name||!code||!/^\d{10}$/.test(phone))throw Error("Name, employee code and valid Indian mobile required");if(!Array.isArray(input.machines)||input.machines.length<1||input.machines.length>2||new Set(input.machines).size!==input.machines.length||input.machines.some(m=>!allowedMachines.includes(m)))throw Error("Select one or two permitted machines");return {name,code,phone,machines:[...input.machines]};}
+const api={create};if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.SRUOperatorMaster=api;
+})(globalThis);
