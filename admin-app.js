@@ -386,7 +386,7 @@
     return C.money(amount);
   }
 
-  function percentageLabel(value) { return `${C.number(value).toFixed(1)}%`; }
+  function percentageLabel(value) { return value == null ? '—' : `${C.number(value).toFixed(1)}%`; }
 
   function turnoverChartSvg(rows) {
     if (!rows.length) return '<div class="empty">Turnover data இல்லை.</div>';
@@ -418,8 +418,19 @@
     const growth = turnover.currentGrowthPercent; const growthText = growth == null ? 'Previous month data தேவை' : `${growth >= 0 ? '+' : ''}${growth.toFixed(1)}%`;
     $('turnoverSummary').innerHTML = `<span>Current: <b>${C.money(currentTurnover)}</b></span><span>Growth: <b class="${growth != null && growth < 0 ? 'badtxt' : 'goodtxt'}">${C.escapeHtml(growthText)}</b></span><span>6M total: <b>${C.money(turnover.sixMonthTotal)}</b></span><span>12M total: <b>${C.money(turnover.periodTotal)}</b></span><span>Source: ${badge(turnover.current?.source || 'PRODUCTION')}</span>`;
     $('turnoverChart').innerHTML = turnoverChartSvg(chartRows);
-    $('shiftPerformance').innerHTML = [shiftA, shiftB].map(row => `<div class="shift-performance-row"><div class="shift-performance-heading"><b>Shift ${row.shift}</b><span>${percentageLabel(row.percentage)}</span></div><div class="performance-track"><i style="width:${Math.min(100, Math.max(0, row.percentage))}%"></i></div><small>Target ${row.target.toFixed(1)} · Actual ${row.actual} · ${row.activeOperators} active operator(s) · ${row.reports} report(s)</small></div>`).join('');
-    $('operatorPerformanceRows').innerHTML = metrics.operatorPerformance.map(row => `<tr><td>${C.escapeHtml(row.name || '—')}</td><td><b>${C.escapeHtml(row.code)}</b></td><td>${C.escapeHtml(row.shift || '—')}</td><td>${row.target.toFixed(1)}</td><td>${row.actual}</td><td><b class="${row.percentage >= 100 ? 'goodtxt' : row.percentage > 0 ? '' : 'muted'}">${percentageLabel(row.percentage)}</b></td><td>${row.insertQuantity}</td><td>${C.money(row.insertValue)}</td></tr>`).join('') || emptyRow(8, 'Active operator/report data இல்லை.');
+    $('shiftPerformance').innerHTML = [
+      [shiftA, 'Shift A'], [shiftB, 'Shift B'], [metrics.combinedShiftPerformance, 'A + B Overall']
+    ].map(([row, title]) => {
+      const status = !row.reports ? 'No reports' : row.percentage == null ? 'No target' : percentageLabel(row.percentage);
+      const progress = row.percentage == null ? '' : `<div class="performance-track"><i style="width:${Math.min(100, Math.max(0, row.percentage))}%"></i></div>`;
+      const roster = row.activeOperators == null ? '' : ` · Current roster: ${row.activeOperators}`;
+      return `<div class="shift-performance-row"><div class="shift-performance-heading"><b>${title}</b><span>${status}</span></div>${progress}<small>Target ${row.target.toFixed(1)} · Actual ${row.actual} · Submitted: ${row.submittedOperators}${roster}</small></div>`;
+    }).join('');
+    $('operatorPerformanceRows').innerHTML = metrics.operatorPerformance.map(row => {
+      const status = !row.reports ? 'Not submitted' : row.percentage == null ? 'No target' : percentageLabel(row.percentage);
+      const tone = row.percentage >= 100 ? 'goodtxt' : row.percentage == null ? 'muted' : '';
+      return `<tr><td>${C.escapeHtml(row.name || '—')}</td><td><b>${C.escapeHtml(row.code)}</b></td><td>${C.escapeHtml(row.shift || '—')}</td><td>${row.reports ? row.target.toFixed(1) : '—'}</td><td>${row.reports ? row.actual : '—'}</td><td><b class="${tone}">${status}</b></td><td>${row.insertQuantity}</td><td>${C.money(row.insertValue)}</td></tr>`;
+    }).join('') || emptyRow(8, 'Active operator/report data இல்லை.');
     $('turnoverRows').innerHTML = turnover.rows.slice().reverse().map(row => `<tr><td><b>${C.escapeHtml(row.label)}</b></td><td>${C.money(row.productionRevenue)}</td><td>${row.confirmedTurnover == null ? '—' : C.money(row.confirmedTurnover)}</td><td>${row.target > 0 ? C.money(row.target) : '—'}</td><td class="${row.growthPercent != null && row.growthPercent < 0 ? 'badtxt' : 'goodtxt'}">${row.growthPercent == null ? '—' : `${row.growthPercent >= 0 ? '+' : ''}${row.growthPercent.toFixed(1)}%`}</td><td>${badge(row.source)}</td><td><button class="edit-turnover" data-month="${row.month}">Edit</button></td></tr>`).join('');
     document.querySelectorAll('.edit-turnover').forEach(button => button.addEventListener('click', () => editMonthlyTurnover(button.dataset.month)));
     const issues = values(state.issues);

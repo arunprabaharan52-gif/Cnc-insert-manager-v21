@@ -342,17 +342,59 @@
     inserts.forEach(insert => { const quantity = Math.max(0, availableStock(raw.inventory, raw.ledger, insert.sku, date)); totalInsertQuantity += quantity; totalInsertValue += quantity * Math.max(0, number(insert.unitValue)); });
     const usedInsertQuantity = issues.reduce((sum, row) => sum + consumedIssueQuantity(row), 0); const usedInsertValue = issues.reduce((sum, row) => sum + consumedIssueQuantity(row) * Math.max(0, number(row.unitValue)), 0);
     const production = reports.reduce((sum, report) => { const totals = reportTotals(report); sum.good += totals.good; sum.actual += totals.actual; sum.target += totals.target; sum.revenue += totals.todayRevenue; sum.costMax += totals.todayCostMax; sum.profitableJobs += totals.profitableJobs; sum.borderlineJobs += totals.borderlineJobs; sum.notSuitableJobs += totals.notSuitableJobs; sum.rateIncompleteJobs += totals.rateIncompleteJobs; return sum; }, { good: 0, actual: 0, target: 0, revenue: 0, costMax: 0, profitableJobs: 0, borderlineJobs: 0, notSuitableJobs: 0, rateIncompleteJobs: 0 });
-    const shiftPerformance = Object.fromEntries(['A', 'B'].map(shift => {
-      const rows = reports.filter(row => text(row.shift, 1).toUpperCase() === shift); const totals = rows.reduce((sum, report) => { const value = reportTotals(report); sum.target += value.target; sum.actual += value.actual; return sum; }, { target: 0, actual: 0 });
-      const activeOperators = operators.filter(row => text(row.shift, 1).toUpperCase() === shift).length; return [shift, { shift, activeOperators, reports: rows.length, target: totals.target, actual: totals.actual, percentage: totals.target > 0 ? totals.actual / totals.target * 100 : 0 }];
+    const shiftCode = row => text(row.shift, 10).toUpperCase();
+    const operatorCode = row => text(row.code || row.operatorCode, 80).toUpperCase();
+    const summarizeReports = rows => {
+      const totals = rows.reduce((sum, report) => {
+        const value = reportTotals(report);
+        sum.target += value.target; sum.actual += value.actual;
+        return sum;
+      }, { target: 0, actual: 0 });
+      return {
+        ...totals, reports: rows.length,
+        submittedOperators: new Set(rows.map(row => text(row.operatorCode, 80).toUpperCase()).filter(Boolean)).size,
+        percentage: totals.target > 0 ? totals.actual / totals.target * 100 : null
+      };
+    };
+    const shifts = ['A', 'B'];
+    const shiftPerformance = Object.fromEntries(shifts.map(shift => {
+      const rows = reports.filter(row => shiftCode(row) === shift);
+      const activeOperators = new Set(operators.filter(row => shiftCode(row) === shift).map(operatorCode).filter(Boolean)).size;
+      return [shift, { shift, activeOperators, ...summarizeReports(rows) }];
     }));
+    const combinedShiftPerformance = summarizeReports(reports.filter(row => shifts.includes(shiftCode(row))));
     const operatorGroups = new Map();
-    operators.forEach(row => { const code = text(row.code || row.operatorCode, 80).toUpperCase(); if (code) operatorGroups.set(code, { code, name: text(row.name || row.displayName, 120), shift: text(row.shift, 1).toUpperCase(), active: true, target: 0, actual: 0, insertQuantity: 0, insertValue: 0 }); });
-    reports.forEach(report => { const code = text(report.operatorCode, 80).toUpperCase(); if (!code) return; const current = operatorGroups.get(code) || { code, name: text(report.operatorName, 120), shift: text(report.shift, 1).toUpperCase(), active: false, target: 0, actual: 0, insertQuantity: 0, insertValue: 0 }; const totals = reportTotals(report); current.target += totals.target; current.actual += totals.actual; if (!current.name) current.name = text(report.operatorName, 120); if (!current.shift) current.shift = text(report.shift, 1).toUpperCase(); operatorGroups.set(code, current); });
-    issues.forEach(issue => { const code = text(issue.operatorCode, 80).toUpperCase(); if (!code) return; const current = operatorGroups.get(code) || { code, name: '', shift: '', active: false, target: 0, actual: 0, insertQuantity: 0, insertValue: 0 }; const quantity = consumedIssueQuantity(issue); current.insertQuantity += quantity; current.insertValue += quantity * Math.max(0, number(issue.unitValue)); operatorGroups.set(code, current); });
-    const operatorPerformance = [...operatorGroups.values()].map(row => ({ ...row, percentage: row.target > 0 ? row.actual / row.target * 100 : 0 })).sort((a, b) => b.percentage - a.percentage || a.code.localeCompare(b.code));
+    const emptyOperator = (code, name = '', shift = '', active = false) => ({
+      code, name, shift, active, target: 0, actual: 0, insertQuantity: 0, insertValue: 0, reports: 0, reportShifts: new Set()
+    });
+    operators.forEach(row => {
+      const code = operatorCode(row);
+      if (code) operatorGroups.set(code, emptyOperator(code, text(row.name || row.displayName, 120), shiftCode(row), true));
+    });
+    reports.forEach(report => {
+      const code = text(report.operatorCode, 80).toUpperCase();
+      if (!code) return;
+      const current = operatorGroups.get(code) || emptyOperator(code);
+      const totals = reportTotals(report);
+      current.target += totals.target; current.actual += totals.actual; current.reports += 1;
+      if (!current.name) current.name = text(report.operatorName, 120);
+      if (shifts.includes(shiftCode(report))) current.reportShifts.add(shiftCode(report));
+      operatorGroups.set(code, current);
+    });
+    issues.forEach(issue => {
+      const code = text(issue.operatorCode, 80).toUpperCase();
+      if (!code) return;
+      const current = operatorGroups.get(code) || emptyOperator(code);
+      const quantity = consumedIssueQuantity(issue);
+      current.insertQuantity += quantity; current.insertValue += quantity * Math.max(0, number(issue.unitValue));
+      operatorGroups.set(code, current);
+    });
+    const operatorPerformance = [...operatorGroups.values()].map(({ reportShifts, ...row }) => ({
+      ...row, shift: row.reports ? shifts.filter(shift => reportShifts.has(shift)).join(' / ') : row.shift,
+      percentage: row.target > 0 ? row.actual / row.target * 100 : null
+    })).sort((a, b) => (b.percentage ?? -1) - (a.percentage ?? -1) || a.code.localeCompare(b.code));
     const totalRevenue = allReports.reduce((sum, report) => sum + reportTotals(report).todayRevenue, 0);
-    return { date, totalInsertQuantity, totalInsertValue, usedInsertQuantity, usedInsertValue, totalRevenue, activeOperatorCount: operators.length, reportCount: reports.length, production, shiftPerformance, operatorPerformance };
+    return { date, totalInsertQuantity, totalInsertValue, usedInsertQuantity, usedInsertValue, totalRevenue, activeOperatorCount: operators.length, reportCount: reports.length, production, shiftPerformance, combinedShiftPerformance, operatorPerformance };
   }
 
   function monthlyBusinessPerformance(rawReports = [], rawTurnover = {}, endValue = '', countValue = 12, fallbackTargetValue = 0) {

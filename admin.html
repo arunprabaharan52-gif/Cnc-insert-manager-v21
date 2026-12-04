@@ -13,9 +13,9 @@
   <script defer src="https://www.gstatic.com/firebasejs/12.18.0/firebase-database-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/12.18.0/firebase-storage-compat.js"></script>
   <script defer src="./firebase-config.js?v=37.4"></script>
-  <script defer src="./v31-core.js?v=37.4"></script>
+  <script defer src="./v31-core.js?v=38-shift1"></script>
   <script defer src="./access-control.js?v=37.4"></script>
-  <script defer src="./admin-app.js?v=37.4"></script>
+  <script defer src="./admin-app.js?v=38-shift1"></script>
 </head>
 <body class="cnc-auth-pending">
 <div id="appLoading" class="loading-bar" aria-hidden="true"></div>
@@ -54,7 +54,7 @@
         <div id="turnoverChart" class="turnover-chart" role="img" aria-label="Monthly company turnover chart"></div>
         <div class="chart-legend"><span><i class="legend-swatch confirmed"></i>Confirmed turnover</span><span><i class="legend-swatch production"></i>Production-derived revenue</span><span><i class="legend-line"></i>Monthly target</span></div>
       </div>
-      <div class="card"><h3>Shift &amp; Operator Performance</h3><p class="muted">Percentage = selected-date Actual output ÷ Target output.</p><div id="shiftPerformance" class="shift-performance"></div></div>
+      <div class="card"><h3>Shift &amp; Operator Performance</h3><p class="muted">Percentage = selected-date Actual output ÷ Target output. Submitted counts people, not reports. Current roster is shown separately.</p><div id="shiftPerformance" class="shift-performance"></div></div>
     </div>
     <div class="card section-space"><h3>Operator percentage — selected date</h3><div class="table-wrap"><table><thead><tr><th>Operator</th><th>Code</th><th>Shift</th><th>Target</th><th>Actual</th><th>Percentage</th><th>Used Insert Qty</th><th>Used Insert Value</th></tr></thead><tbody id="operatorPerformanceRows"></tbody></table></div></div>
     <div id="dashboardSecondaryKpis" class="grid section-space"></div>
