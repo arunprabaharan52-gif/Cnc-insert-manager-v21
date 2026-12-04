@@ -175,6 +175,29 @@
     return { batchId: text(raw.batchId, 180), estimateId: text(raw.estimateId, 180), companyId: text(raw.companyId, 180), companyName: text(raw.companyName, 120), jobMasterId: text(raw.jobMasterId, 180), jobName: text(raw.jobName, 120), partNo: text(raw.partNo, 100).toUpperCase(), poNumber: text(raw.poNumber, 100).toUpperCase(), drawingId: text(raw.drawingId, 180), drawingNo: text(raw.drawingNo, 100).toUpperCase(), drawingRevision: text(raw.drawingRevision, 40).toUpperCase(), drawingStoragePath: text(raw.drawingStoragePath, 500), assignedOperatorUid: text(raw.assignedOperatorUid, 180), assignedOperatorCode: text(raw.assignedOperatorCode, 80).toUpperCase(), assignedOperatorName: text(raw.assignedOperatorName, 120), targetQty: Math.max(0, Math.trunc(number(raw.targetQty))), dueDate: text(raw.dueDate, 10), operationCount, operations, requireActualCycle: raw.requireActualCycle === true, inspectionComplete: raw.inspectionComplete === true, oilingComplete: raw.oilingComplete === true, packingComplete: raw.packingComplete === true, dispatchReady: raw.dispatchReady === true, hold: raw.hold === true, active: raw.active !== false, createdAt: raw.createdAt || '', updatedAt: raw.updatedAt || '' };
   }
 
+  // Publish only the fields needed on Operator screens, not quote/rate or cost records.
+  function operatorBatchView(raw) {
+    const row = normalizeProductionBatch(raw);
+    const keys = ['batchId','companyId','companyName','jobMasterId','jobName','partNo','poNumber','drawingNo','drawingRevision','drawingStoragePath','assignedOperatorUid','targetQty','dueDate','operationCount','requireActualCycle','inspectionComplete','oilingComplete','packingComplete','dispatchReady','hold','active','createdAt','updatedAt'];
+    const opKeys = ['number','name','machine','cycleMinutes','rpm','programNo','state','operatorUid','startedAt','completedAt','completedQty','actualCycleMinutes'];
+    const pick = (input, fields) => Object.fromEntries(fields.map(key => [key, input[key]]));
+    return { ...pick(row, keys), operations: row.operations.map(operation => pick(operation, opKeys)) };
+  }
+
+  function batchAssignmentUpdates(next, previousUid = '', patch = null) {
+    const validKey = key => typeof key === 'string' && key && key.length <= 180 && !/[.#$\[\]/\x00-\x1f\x7f]/.test(key);
+    const id = next?.batchId;
+    const uid = next?.assignedOperatorUid;
+    if (!validKey(id) || (uid && !validKey(uid)) || (previousUid && !validKey(previousUid))) throw new Error('Invalid batch or operator assignment.');
+    const updates = {};
+    const canonicalPath = `productionBatches/${id}`;
+    if (patch) Object.entries(patch).forEach(([key, value]) => { updates[`${canonicalPath}/${key}`] = value; });
+    else updates[canonicalPath] = next;
+    if (previousUid && previousUid !== uid) updates[`operatorAssignments/${previousUid}/${id}`] = null;
+    if (uid) updates[`operatorAssignments/${uid}/${id}`] = operatorBatchView(next);
+    return updates;
+  }
+
   function productionBatchStatus(raw = {}) {
     const batch = normalizeProductionBatch(raw); const operations = batch.operations;
     if (batch.hold) return 'ON HOLD';
@@ -863,7 +886,7 @@
   return Object.freeze({
     VERSION, ISSUE_MODES, RETURN_ACTIONS, EXCEPTION_CODES, ROUTES, JOB_STATUSES, PART_SIDES, MACHINES, DEFAULT_MACHINE_RATES, OPERATION_STATES, MAX_OPERATOR_MACHINES,
     asArray, objectValues, text, number, whole, nowIso, today, validIsoDate, newId, safeKey,
-    escapeHtml, money, normalizeMachineRate, machineRateFor, validateMachineRates, partRateAnalysis, cyclePerformance, jobPlanningEstimate, normalizeOperation, normalizeProductionBatch, productionBatchStatus, activeBatchOperation, operatorMachineLoad, validateOperatorMachineAssignment, validateOperatorConcurrentStart, transitionProductionBatch, drawingSuggestions, normalizeInsert, validateInsert, ledgerDeltaAt, availableStock, validMonthKey, monthKey, monthKeysEnding, normalizeCompanyProfile, normalizeMonthlyTurnover, issueBusinessDate, consumedIssueQuantity, dashboardBusinessMetrics, monthlyBusinessPerformance,
+    escapeHtml, money, normalizeMachineRate, machineRateFor, validateMachineRates, partRateAnalysis, cyclePerformance, jobPlanningEstimate, normalizeOperation, normalizeProductionBatch, operatorBatchView, batchAssignmentUpdates, productionBatchStatus, activeBatchOperation, operatorMachineLoad, validateOperatorMachineAssignment, validateOperatorConcurrentStart, transitionProductionBatch, drawingSuggestions, normalizeInsert, validateInsert, ledgerDeltaAt, availableStock, validMonthKey, monthKey, monthKeysEnding, normalizeCompanyProfile, normalizeMonthlyTurnover, issueBusinessDate, consumedIssueQuantity, dashboardBusinessMetrics, monthlyBusinessPerformance,
     normalizeIssueRequest, validateIssueRequest, normalizeReturnRequest,
     validateReturnRequest, lifeMetrics, parse12HourTime, format12HourTime, routeLabel,
     sideFields, jobProcessStatus, jobSideSummary, normalizePart, normalizeInsertUsage,

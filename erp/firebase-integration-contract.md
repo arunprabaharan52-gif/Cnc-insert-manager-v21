@@ -37,3 +37,13 @@ Before any live release, verify actual instance/region and configure the
 worker. Confirm Admin-created batches reach the Operator without test fixtures,
 verify stock/issue, batch start/complete and OCR separately, test automatic
 trigger dispatch and live-data compatibility in staging, and prepare rollback.
+
+Admin Batch Create, Save assignment and Save final stage now update the private
+Operator assignment in the same database write. Existing assignments missing the
+private view can be refreshed using the existing Save assignment button without
+changing the selected operator. Reassigning removes the old Operator's copy.
+Use the isolated database to verify both assignment and report processing:
+
+```sh
+FIREBASE_DATABASE_EMULATOR_HOST=127.0.0.1:19092 node --test --test-concurrency=1 tests/batch-assignment-emulator.cjs tests/operator-report-emulator.cjs
+```

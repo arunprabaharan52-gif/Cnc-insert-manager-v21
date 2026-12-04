@@ -217,7 +217,10 @@
       "productionBatches": {
         ".read": "auth != null && root.child('cncManager/users').child(auth.uid).child('role').val() === 'admin' && root.child('cncManager/users').child(auth.uid).child('active').val() === true",
         ".write": "auth != null && root.child('cncManager/users').child(auth.uid).child('role').val() === 'admin' && root.child('cncManager/users').child(auth.uid).child('active').val() === true",
-        ".indexOn": ["companyId", "jobMasterId", "status", "createdAt"]
+        ".indexOn": ["companyId", "jobMasterId", "status", "createdAt"],
+        "$batch": {
+          ".validate": "newData.child('assignedOperatorUid').val() === data.child('assignedOperatorUid').val() || ((!newData.child('assignedOperatorUid').exists() || newData.child('assignedOperatorUid').val() === '' || (newData.child('assignedOperatorUid').isString() && newData.parent().parent().child('operatorAssignments').child(newData.child('assignedOperatorUid').val()).child($batch).exists())) && (!data.child('assignedOperatorUid').exists() || data.child('assignedOperatorUid').val() === '' || !newData.parent().parent().child('operatorAssignments').child(data.child('assignedOperatorUid').val()).child($batch).exists()))"
+        }
       },
       "jobEstimates": {
         ".read": "auth != null && root.child('cncManager/users').child(auth.uid).child('role').val() === 'admin' && root.child('cncManager/users').child(auth.uid).child('active').val() === true",
@@ -228,7 +231,11 @@
         ".read": "auth != null && root.child('cncManager/users').child(auth.uid).child('role').val() === 'admin' && root.child('cncManager/users').child(auth.uid).child('active').val() === true",
         ".write": false,
         "$uid": {
-          ".read": "auth != null && auth.uid === $uid && root.child('cncManager/users').child(auth.uid).child('role').val() === 'operator' && root.child('cncManager/users').child(auth.uid).child('active').val() === true"
+          ".read": "auth != null && auth.uid === $uid && root.child('cncManager/users').child(auth.uid).child('role').val() === 'operator' && root.child('cncManager/users').child(auth.uid).child('active').val() === true",
+          "$batch": {
+            ".write": "auth != null && root.child('cncManager/users').child(auth.uid).child('role').val() === 'admin' && root.child('cncManager/users').child(auth.uid).child('active').val() === true",
+            ".validate": "newData.child('batchId').val() === $batch && newData.child('assignedOperatorUid').val() === $uid && newData.parent().parent().parent().child('productionBatches').child($batch).child('assignedOperatorUid').val() === $uid"
+          }
         }
       },
       "batchUpdateRequests": {

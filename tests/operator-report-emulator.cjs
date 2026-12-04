@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { initializeTestEnvironment, assertFails } = require('@firebase/rules-unit-testing');
-const { ref, set, get, serverTimestamp } = require('firebase/database');
+const { ref, set, get, update, serverTimestamp } = require('firebase/database');
 const fnRequire = require('node:module').createRequire(require.resolve('../functions/index.cjs'));
 const { initializeApp, deleteApp } = fnRequire('firebase-admin/app');
 const { getDatabase } = fnRequire('firebase-admin/database');
@@ -39,13 +39,17 @@ test('authorized Operator submits; backend checks and saves; Admin and Operator 
   };
   try {
     await root.update({
-      users:accounts, 'productionBatches/batch1':batch,
-      'productionBatches/unassigned':{...batch,batchId:'unassigned',assignedOperatorUid:'peer'},
+      users:accounts,
       'operatorData/operator/reports/2026-12-03':{date:'2026-12-03',note:'old record'}
     });
     const op = env.authenticatedContext('operator').database();
     const admin = env.authenticatedContext('admin').database();
     const peer = env.authenticatedContext('peer').database();
+    await update(ref(admin,'cncManager'), core.batchAssignmentUpdates(batch));
+    await update(ref(admin,'cncManager'), core.batchAssignmentUpdates({...batch,batchId:'unassigned',assignedOperatorUid:'peer'}));
+    const myBatches = (await get(ref(op,'cncManager/operatorAssignments/operator'))).val();
+    assert.deepEqual(Object.keys(myBatches),['batch1']);
+    assert.equal(myBatches.batch1.jobName,'Trusted Job');
     const clientPath = `cncManager/${path}`;
     const publish = async (id, count, batchId) => {
       await set(ref(op,clientPath), submission(id,count,batchId));
