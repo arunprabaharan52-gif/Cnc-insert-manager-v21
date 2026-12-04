@@ -15,7 +15,8 @@
   <script defer src="./firebase-config.js?v=37.4"></script>
   <script defer src="./v31-core.js?v=38-shift1"></script>
   <script defer src="./access-control.js?v=37.4"></script>
-  <script defer src="./admin-app.js?v=38-shift1"></script>
+  <script defer src="./erp/planning.js?v=38-plan1"></script>
+  <script defer src="./admin-app.js?v=38-plan1"></script>
 </head>
 <body class="cnc-auth-pending">
 <div id="appLoading" class="loading-bar" aria-hidden="true"></div>
@@ -155,6 +156,22 @@
     </div>
 
     <div class="section-space">
+      <details class="card section-space">
+        <summary><b>Quick Side Plan · இன்று மற்றும் மீதமுள்ள வேலை</b></summary>
+        <p class="muted">ஒரு machine, ஒரு side. இடைவேளை கழித்த பின் கிடைக்கும் நிமிடங்களைப் போடவும். இது உற்பத்தித் திட்டக் கணக்கு, machine booking அல்ல.</p>
+        <form id="quickSidePlan">
+          <div class="form-grid three">
+            <label class="field">PO quantity<input name="quantity" type="number" min="1" max="100000000" step="1" required></label>
+            <label class="field">Already completed this side<input name="completed" type="number" min="0" step="1" value="0" required></label>
+            <label class="field">Cycle min / piece<input name="cycle" type="number" min="0.01" max="1440" step="0.01" required></label>
+            <label class="field">Setup minutes remaining<input name="setup" type="number" min="0" max="43200" step="0.01" value="0" required></label>
+            <label class="field">Minutes left in current shift<input name="today" type="number" min="0" max="1440" step="0.01" value="450" required></label>
+            <label class="field">Net minutes per future shift<input name="shift" type="number" min="1" max="1440" step="0.01" value="450" required></label>
+          </div>
+          <div class="actions"><button class="primary" type="submit">Calculate side plan</button></div>
+          <p id="quickSideResult" class="summary-strip" role="status"></p>
+        </form>
+      </details>
       <form id="estimateForm" class="card" novalidate>
         <h3>4. Job Planning &amp; Cost Estimate</h3>
         <p class="muted">Drawing/PO, quantity, Side-wise machine, cycle, setup, tool மற்றும் insert edge-life அடிப்படையில் நாட்கள் மற்றும் செலவு கணக்கிடப்படும். Operations தொடர்ச்சியாக முடியும் conservative plan பயன்படுத்தப்படுகிறது.</p>
@@ -257,7 +274,7 @@
 
   <section id="users" class="page">
     <div class="page-title"><h2>User Access</h2></div>
-    <div class="card"><h3>Pending account requests</h3><div class="table-wrap"><table><thead><tr><th>Name / email</th><th>Requested</th><th>Operator code</th><th>Shift</th><th>Daily salary ₹</th><th>Action</th></tr></thead><tbody id="roleRequestRows"></tbody></table></div></div>
+    <div class="card"><h3>Pending account requests</h3><p class="muted">Operator முதலில் login request அனுப்ப வேண்டும். பிறகு பெயர், code, shift சரிபார்த்து Approve செய்யவும்.</p><div> class="table-wrap"><table><thead><tr><th>Operator name / login email</th><th>Requested</th><th>Operator code</th><th>Shift</th><th>Daily salary ₹</th><th>Action</th></tr></thead><tbody id="roleRequestRows"></tbody></table></div></div>
     <div class="card"><h3>Approved users</h3><div class="table-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Operator code</th><th>Shift</th><th>Daily salary ₹</th><th>Status</th><th>Action</th></tr></thead><tbody id="userRows"></tbody></table></div></div>
   </section>
 

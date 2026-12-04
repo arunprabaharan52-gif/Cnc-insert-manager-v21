@@ -532,18 +532,44 @@
     await audit('MANUAL_RETURN_VERIFICATION', { uid, returnRequestKey, issueId });
   }
 
+  function calculateQuickSidePlan(event) {
+    event.preventDefault();
+    const result = $('quickSideResult');
+    try {
+      const f = event.currentTarget.elements;
+      const p = globalThis.SRUPlanning.planSide({
+        quantity: f.quantity.valueAsNumber, completed: f.completed.valueAsNumber,
+        cycleMinutes: f.cycle.valueAsNumber, setupMinutes: f.setup.valueAsNumber,
+        todayMinutes: f.today.valueAsNumber, shiftMinutes: f.shift.valueAsNumber
+      });
+      const hours = min => `${(min/60).toFixed(2)} h`;
+      const when = !p.remaining ? 'Already complete' : p.additionalShifts
+        ? `${p.additionalShifts} more shift(s) · final shift: ${p.finishShiftMinute.toFixed(2)} net min`
+        : `Finishes this shift · ${p.finishShiftMinute.toFixed(2)} net min`;
+      result.textContent = `Remaining: ${p.remaining} pcs | Cutting: ${hours(p.runMinutes)} | With setup: ${hours(p.requiredMinutes)} | This shift: ${p.todayPieces} pcs (${p.todayUsedMinutes.toFixed(2)} net min) | Carryover: ${p.carryover} pcs | ${when}`;
+    } catch (error) { result.textContent = error.message; }
+  }
+
+  function operatorDisplayName(value) {
+    const name = typeof value === 'string' ? value.trim() : '';
+    return name && name.length <= 120 ? name : null;
+  }
+
   function renderUsers() {
     const pending = keyedValues(state.roleRequests).filter(row => row.status === 'PENDING');
-    $('roleRequestRows').innerHTML = pending.map(row => `<tr><td><b>${C.escapeHtml(row.displayName)}</b><br>${C.escapeHtml(row.email)}</td><td>${stamp(row.requestedAt)}</td><td><input class="approval-code" data-id="${row._key}" maxlength="30" placeholder="OP-001"></td><td><select class="approval-shift" data-id="${row._key}"><option>A</option><option>B</option></select></td><td><input class="approval-salary" data-id="${row._key}" type="number" min="0" step="0.01" value="0"></td><td><button class="good user-approve" data-id="${row._key}">Approve operator</button> <button class="danger user-reject" data-id="${row._key}">Reject</button></td></tr>`).join('') || emptyRow(6, 'No pending account requests.');
+    $('roleRequestRows').innerHTML = pending.map(row => `<tr><td><input class="approval-name" data-id="${C.escapeHtml(row._key)}" aria-label="Operator name" maxlength="120" value="${C.escapeHtml(row.displayName || '')}"><br>${C.escapeHtml(row.email)}</td><td>${stamp(row.requestedAt)}</td><td><input class="approval-code" data-id="${row._key}" maxlength="30" placeholder="OP-001"></td><td><select class="approval-shift" data-id="${row._key}"><option>A</option><option>B</option></select></td><td><input class="approval-salary" data-id="${row._key}" type="number" min="0" step="0.01" value="0"></td><td><button class="good user-approve" data-id="${row._key}">Approve operator</button> <button class="danger user-reject" data-id="${row._key}">Reject</button></td></tr>`).join('') || emptyRow(6, 'No pending account requests.');
     document.querySelectorAll('.user-approve').forEach(button => button.addEventListener('click', () => approveUser(button.dataset.id)));
     document.querySelectorAll('.user-reject').forEach(button => button.addEventListener('click', () => rejectUser(button.dataset.id)));
-    $('userRows').innerHTML = keyedValues(state.users).sort((a, b) => String(a.displayName).localeCompare(String(b.displayName))).map(row => { const load = row.role === 'operator' ? C.operatorMachineLoad(state.batches, row._key) : null; const machineText = load ? `<br><small>${C.escapeHtml(load.machineCodes.join(' + ') || 'No active machine')} · ${load.machineCount}/${C.MAX_OPERATOR_MACHINES}</small>` : ''; return `<tr><td>${C.escapeHtml(row.displayName)}</td><td>${C.escapeHtml(row.email)}</td><td>${C.escapeHtml(row.role)}</td><td>${C.escapeHtml(row.operatorCode || '—')}${machineText}</td><td>${C.escapeHtml(row.shift || '—')}</td><td>${row.role === 'operator' ? C.money(row.dailySalary) : '—'}</td><td>${badge(row.active ? 'ACTIVE' : 'INACTIVE')}</td><td>${row.role === 'operator' ? `<button class="edit-user" data-id="${row._key}">Edit shift / salary</button> ` : ''}${row._key === state.user.uid ? 'Current user' : `<button class="${row.active ? 'danger' : 'good'} user-toggle" data-id="${row._key}" data-active="${!row.active}">${row.active ? 'Deactivate' : 'Activate'}</button>`}</td></tr>`; }).join('') || emptyRow(8, 'No users.');
+    $('userRows').innerHTML = keyedValues(state.users).sort((a, b) => String(a.displayName).localeCompare(String(b.displayName))).map(row => { const load = row.role === 'operator' ? C.operatorMachineLoad(state.batches, row._key) : null; const machineText = load ? `<br><small>${C.escapeHtml(load.machineCodes.join(' + ') || 'No active machine')} · ${load.machineCount}/${C.MAX_OPERATOR_MACHINES}</small>` : ''; return `<tr><td>${C.escapeHtml(row.displayName)}</td><td>${C.escapeHtml(row.email)}</td><td>${C.escapeHtml(row.role)}</td><td>${C.escapeHtml(row.operatorCode || '—')}${machineText}</td><td>${C.escapeHtml(row.shift || '—')}</td><td>${row.role === 'operator' ? C.money(row.dailySalary) : '—'}</td><td>${badge(row.active ? 'ACTIVE' : 'INACTIVE')}</td><td>${row.role === 'operator' ? `<button class="edit-user" data-id="${row._key}">Edit name / shift / salary</button> ` : ''}${row._key === state.user.uid ? 'Current user' : `<button class="${row.active ? 'danger' : 'good'} user-toggle" data-id="${row._key}" data-active="${!row.active}">${row.active ? 'Deactivate' : 'Activate'}</button>`}</td></tr>`; }).join('') || emptyRow(8, 'No users.');
     document.querySelectorAll('.edit-user').forEach(button => button.addEventListener('click', () => editUser(button.dataset.id)));
     document.querySelectorAll('.user-toggle').forEach(button => button.addEventListener('click', () => toggleUser(button.dataset.id, button.dataset.active === 'true')));
   }
 
   async function approveUser(uid) {
-    const request = state.roleRequests[uid]; if (!request) return;
+    const request = state.roleRequests[uid]; if (!request || request.status !== 'PENDING') return;
+    const nameInput = document.querySelector(`.approval-name[data-id="${CSS.escape(uid)}"]`);
+    const name = operatorDisplayName(nameInput?.value);
+    if (!name) return alert('Enter the operator name (1–120 characters).');
     const codeInput = document.querySelector(`.approval-code[data-id="${CSS.escape(uid)}"]`);
     const shiftInput = document.querySelector(`.approval-shift[data-id="${CSS.escape(uid)}"]`);
     const salaryInput = document.querySelector(`.approval-salary[data-id="${CSS.escape(uid)}"]`);
@@ -552,9 +578,9 @@
     if (!Number.isFinite(dailySalary) || dailySalary < 0) return alert('Daily salary must be zero or higher.');
     const collision = values(state.operators).find(row => row.code === operatorCode && row.uid !== uid);
     if (collision) return alert(`Operator code ${operatorCode} is already assigned.`);
-    if (!confirm(`Approve ${request.email} as operator ${operatorCode}?`)) return;
-    const operator = { code: operatorCode, name: request.displayName || request.email, shift, dailySalary, uid, active: true, updatedAt: firebase.database.ServerValue.TIMESTAMP };
-    const user = { uid, email: request.email || '', displayName: request.displayName || request.email, role: 'operator', operatorCode, shift, dailySalary, active: true, approvedBy: state.user.uid, approvedAt: firebase.database.ServerValue.TIMESTAMP };
+    if (!confirm(`Approve ${request.email} as ${name} (${operatorCode})?`)) return;
+    const operator = { code: operatorCode, name, shift, dailySalary, uid, active: true, updatedAt: firebase.database.ServerValue.TIMESTAMP };
+    const user = { uid, email: request.email || '', displayName: name, role: 'operator', operatorCode, shift, dailySalary, active: true, approvedBy: state.user.uid, approvedAt: firebase.database.ServerValue.TIMESTAMP };
     const updates = {};
     updates[`cncManager/users/${uid}`] = user;
     updates[`cncManager/publicMaster/operators/${C.safeKey(operatorCode)}`] = operator;
@@ -566,12 +592,18 @@
 
   async function editUser(uid) {
     const user = state.users[uid]; if (!user || user.role !== 'operator') return;
+    const operator = operatorFor(user.operatorCode);
+    if (!operator || operator.uid !== uid) return alert('Linked operator record not found. Do not change the existing code.');
+    const nameText = prompt('Operator name:', user.displayName || operator.name || '');
+    if (nameText == null) return;
+    const name = operatorDisplayName(nameText);
+    if (!name) return alert('Enter the operator name (1–120 characters).');
     const shift = String(prompt('Shift A or B:', user.shift || 'A') || '').trim().toUpperCase(); if (!['A', 'B'].includes(shift)) return alert('Shift must be A or B.');
     const salaryText = prompt('Employee daily salary ₹:', String(C.number(user.dailySalary))); if (salaryText == null) return;
     const dailySalary = Number(salaryText); if (!Number.isFinite(dailySalary) || dailySalary < 0) return alert('Daily salary must be zero or higher.');
-    if (!confirm(`Update ${user.displayName} to Shift ${shift}, daily salary ${C.money(dailySalary)}?`)) return;
-    const updates = {}; updates[`cncManager/users/${uid}/shift`] = shift; updates[`cncManager/users/${uid}/dailySalary`] = dailySalary; updates[`cncManager/users/${uid}/updatedAt`] = firebase.database.ServerValue.TIMESTAMP;
-    if (user.operatorCode) { const key = C.safeKey(user.operatorCode); updates[`cncManager/publicMaster/operators/${key}/shift`] = shift; updates[`cncManager/publicMaster/operators/${key}/dailySalary`] = dailySalary; updates[`cncManager/publicMaster/operators/${key}/updatedAt`] = firebase.database.ServerValue.TIMESTAMP; }
+    if (!confirm(`Update ${user.operatorCode}: ${name}, Shift ${shift}, daily salary ${C.money(dailySalary)}?`)) return;
+    const updates = {}; updates[`cncManager/users/${uid}/displayName`] = name; updates[`cncManager/users/${uid}/shift`] = shift; updates[`cncManager/users/${uid}/dailySalary`] = dailySalary; updates[`cncManager/users/${uid}/updatedAt`] = firebase.database.ServerValue.TIMESTAMP;
+    if (user.operatorCode) { const key = C.safeKey(user.operatorCode); updates[`cncManager/publicMaster/operators/${key}/name`] = name; updates[`cncManager/publicMaster/operators/${key}/shift`] = shift; updates[`cncManager/publicMaster/operators/${key}/dailySalary`] = dailySalary; updates[`cncManager/publicMaster/operators/${key}/updatedAt`] = firebase.database.ServerValue.TIMESTAMP; }
     await state.db.ref().update(updates); await audit('USER_PROFILE_UPDATED', { uid, shift, dailySalary });
   }
 
@@ -930,6 +962,7 @@
     $('companyForm').addEventListener('submit', saveCompany); $('cancelCompanyEdit').addEventListener('click', resetCompanyForm);
     $('drawingForm').addEventListener('submit', saveDrawing);
     $('jobMasterForm').addEventListener('submit', saveJobMaster); $('cancelJobMasterEdit').addEventListener('click', resetJobMasterForm); $('jobCompany').addEventListener('change', refreshProductionSelects); $('jobOperationCount').addEventListener('change', updateJobOperationRows); $('jobDrawing').addEventListener('change', () => { const drawing = drawingFor($('jobDrawing').value); if (drawing.confirmedOperationCount || drawing.suggestedOperationCount) { $('jobOperationCount').value = String(drawing.confirmedOperationCount || drawing.suggestedOperationCount); updateJobOperationRows(); } });
+    $('quickSidePlan').addEventListener('submit', calculateQuickSidePlan);
     $('estimateForm').addEventListener('submit', saveEstimate); $('calculateEstimate').addEventListener('click', calculateEstimatePreview); $('estimateCompany').addEventListener('change', () => { refreshProductionSelects(); calculateEstimatePreview(); }); ['estimateJob', 'estimateQty', 'estimateStartDate', 'estimateMinutesPerDay', 'estimateEfficiency'].forEach(id => $(id).addEventListener('change', calculateEstimatePreview));
     $('batchForm').addEventListener('submit', saveBatch); $('batchCompany').addEventListener('change', refreshProductionSelects); $('batchEstimate').addEventListener('change', applyEstimateToBatch);
     $('insertForm').addEventListener('submit', saveInsert); $('cancelInsertEdit').addEventListener('click', resetInsertForm); $('insertMode').addEventListener('change', () => { if ($('insertMode').value === 'ONE_PIECE') { $('insertPackSize').value = '1'; $('insertPackSize').disabled = true; } else $('insertPackSize').disabled = false; });
