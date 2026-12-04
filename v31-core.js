@@ -502,16 +502,22 @@
     };
   }
 
+  function normalize12HourInput(value) {
+    if (typeof value !== 'string') return null;
+    const match = value.trim().match(/^(0?[1-9]|1[0-2])(?:[.:]([0-5][0-9]))?$/);
+    return match ? `${match[1].padStart(2, '0')}:${match[2] || '00'}` : null;
+  }
+
   function parse12HourTime(timeValue, periodValue) {
-    const match = text(timeValue, 5).match(/^(0[1-9]|1[0-2]):([0-5][0-9])$/);
-    const period = text(periodValue, 2).toUpperCase();
-    if (!match || !['AM', 'PM'].includes(period)) return null;
-    const hour = Number(match[1]) % 12 + (period === 'PM' ? 12 : 0);
-    return hour * 60 + Number(match[2]);
+    const time = normalize12HourInput(timeValue);
+    const period = typeof periodValue === 'string' ? periodValue.trim().toUpperCase() : '';
+    if (!time || !['AM', 'PM'].includes(period)) return null;
+    const hour = Number(time.slice(0, 2)) % 12 + (period === 'PM' ? 12 : 0);
+    return hour * 60 + Number(time.slice(3));
   }
 
   function format12HourTime(timeValue, periodValue) {
-    return parse12HourTime(timeValue, periodValue) == null ? '—' : `${text(timeValue, 5)} ${text(periodValue, 2).toUpperCase()}`;
+    return parse12HourTime(timeValue, periodValue) == null ? '—' : `${normalize12HourInput(timeValue)} ${periodValue.trim().toUpperCase()}`;
   }
 
   function routeLabel(value) {
@@ -617,10 +623,10 @@
       name: text(raw.name || raw.job, 120),
       partNo: text(raw.partNo, 100),
       workMachine: text(raw.workMachine, 40).toUpperCase(),
-      inTime: text(raw.inTime, 5),
-      inPeriod: text(raw.inPeriod, 2).toUpperCase(),
-      outTime: text(raw.outTime, 5),
-      outPeriod: text(raw.outPeriod, 2).toUpperCase(),
+      inTime: normalize12HourInput(raw.inTime) || '',
+      inPeriod: typeof raw.inPeriod === 'string' ? raw.inPeriod.trim().toUpperCase() : '',
+      outTime: normalize12HourInput(raw.outTime) || '',
+      outPeriod: typeof raw.outPeriod === 'string' ? raw.outPeriod.trim().toUpperCase() : '',
       cycleMinutes: number(raw.cycleMinutes != null ? raw.cycleMinutes : raw.cycle),
       actual: number(raw.actual),
       good: number(raw.good),
