@@ -1,0 +1,15 @@
+{
+  "name": "cnc-erp-v38-report-functions",
+  "private": true,
+  "engines": { "node": "22" },
+  "main": "index.cjs",
+  "scripts": {
+    "build": "node build.cjs",
+    "test": "npm run build && node --test *.test.cjs",
+    "lint": "node --check index.cjs && node --check report.cjs"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0",
+    "firebase-functions": "^7.0.0"
+  }
+}

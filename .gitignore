@@ -9,3 +9,5 @@ ui-debug.log*
 service-account*.json
 *serviceAccountKey*.json
 .DS_Store
+
+functions/report-core.cjs

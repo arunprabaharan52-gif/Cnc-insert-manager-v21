@@ -16,3 +16,24 @@ npx --yes firebase-tools@15.38.1 emulators:exec --config firebase.emulator.json 
 
 This checks the rules and accepting a valid Operator report request. It does
 not test the Cloud Functions that process that request or certify the live rules.
+
+## Operator Daily Report worker (development)
+This restores the report-request path only. The worker checks the active
+operator, assigned batch/side, quantity, and linked records. It writes Admin and
+Operator views atomically and does not change inventory or production batches.
+Do not use this code as a replacement for any existing production workers.
+
+In an isolated demo project, prepare the Functions directory with
+`npm --prefix functions ci && npm --prefix functions run build`. With the
+Realtime Database emulator on 127.0.0.1:19092, the following command tests the
+actual handler against sample accounts and the real security rules. Install the
+rules test dependency as described above.
+
+```sh
+FIREBASE_DATABASE_EMULATOR_HOST=127.0.0.1:19092 node --test tests/operator-report-emulator.cjs
+```
+
+Before any live release, verify actual instance/region and configure the
+worker. Confirm Admin-created batches reach the Operator without test fixtures,
+verify stock/issue, batch start/complete and OCR separately, test automatic
+trigger dispatch and live-data compatibility in staging, and prepare rollback.

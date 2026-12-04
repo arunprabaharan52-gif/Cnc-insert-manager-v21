@@ -441,7 +441,7 @@
     if (!request) return;
     if (isReportInProgress(request)) {
       setStatus($('reportStatus'), `${date}: ரிப்போர்ட் அனுப்பப்பட்டது. சரிபார்ப்பு நிலுவையில் உள்ளது.`, 'warn');
-    } else if (request.status === 'PROCESSED' && state.reports[date]) {
+    } else if (request.status === 'PROCESSED' && state.reports[date] && (!state.reports[date].requestId || state.reports[date].requestId === request.requestId)) {
       setStatus($('reportStatus'), `${date}: ரிப்போர்ட் சேவ் ஆனது.${request.submittedLate ? ' நேரக்கெடுவுக்குப் பிறகு அனுப்பப்பட்டது.' : ''}`, 'ok');
     } else if (request.status === 'PROCESSED') {
       setStatus($('reportStatus'), `${date}: சரிபார்ப்பு முடிந்தது. சேவ் ஆன ரிப்போர்ட் வர காத்திருக்கிறது.`, 'warn');
