@@ -104,8 +104,9 @@
       <div id="jobEditors"></div>
       <div class="field section-space"><label for="reportNote">Shift note</label><textarea id="reportNote" maxlength="500"></textarea></div>
       <div id="reportTotals" class="summary-strip"></div>
-      <div id="reportStatus" class="notice">One operator can save only one report for a date. Saving again updates the same report.</div>
+      <div id="reportStatus" class="notice" role="status">One operator can save only one report for a date. Saving again updates the same report.</div>
       <div class="actions"><button class="good" type="submit">Save daily report</button></div>
+      <div id="savedReportSummary" class="notice ok" style="white-space:pre-line" hidden></div>
     </form>
   </section>
 

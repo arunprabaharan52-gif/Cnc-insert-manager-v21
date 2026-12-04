@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const C = globalThis.CNCV37;
-  const state = { db: null, storage: null, user: null, profile: null, inserts: {}, inventory: {}, machineState: {}, issues: {}, reports: {}, reportRequests: {}, issueRequests: {}, returnRequests: {}, ocrRequests: {}, notices: {}, batches: {}, batchRequests: {}, assignmentsLoaded: false, speechRecognition: null };
+  const state = { db: null, storage: null, user: null, profile: null, inserts: {}, inventory: {}, machineState: {}, issues: {}, reports: {}, reportRequests: {}, issueRequests: {}, returnRequests: {}, ocrRequests: {}, notices: {}, batches: {}, batchRequests: {}, assignmentsLoaded: false, speechRecognition: null, reportDirty: false, reportSaving: false };
   const $ = id => document.getElementById(id);
   const values = value => C.objectValues(value);
   const setStatus = (element, message, kind = '') => { element.textContent = message; element.className = `notice${kind ? ` ${kind}` : ''}`; };
@@ -62,6 +62,7 @@
 
   function applyBatchToDaily(jobNumber) {
     const batchId = $(`job${jobNumber}Batch`).value; const batch = C.normalizeProductionBatch(state.batches[batchId]); if (!batch.batchId) return;
+    state.reportDirty = true;
     $(`job${jobNumber}Name`).value = batch.jobName; const operations = batch.operations;
     for (let part = 1; part <= 4; part += 1) {
       const operation = operations[part - 1]; const enabled = Boolean(operation); $(`job${jobNumber}Part${part}Enabled`).checked = enabled || part === 1;
@@ -301,6 +302,7 @@
 
   function clearReportJobs() {
     for (let index = 1; index <= 3; index += 1) {
+      const batch = $(`job${index}Batch`); batch.value = ''; batch.dataset.selectedBatch = '';
       ['Name', 'WorkMachine', 'InTime', 'OutTime', 'Actual', 'Good', 'Reject'].forEach(field => { $(`job${index}${field}`).value = ''; });
       ['InPeriod', 'OutPeriod'].forEach(field => { $(`job${index}${field}`).value = 'AM'; });
       ['Coolant', 'Oil'].forEach(field => { $(`job${index}${field}`).value = '0'; });
@@ -316,6 +318,7 @@
   }
 
   function loadReport(date) {
+    state.reportDirty = false;
     const report = state.reports[date]; clearReportJobs();
     if (!report) { setStatus($('reportStatus'), 'No report yet for this date. Saving creates the single daily record.', ''); return; }
     $('reportMachine').value = report.machine || ''; $('reportShift').value = report.shift || state.profile.shift || 'A'; $('reportNote').value = report.note || '';
@@ -337,17 +340,35 @@
 
   async function saveReport(event) {
     event.preventDefault();
+    if (state.reportSaving) return;
+    const selectedDate = $('reportDate').value;
+    const current = state.reportRequests[selectedDate];
+    if (isReportInProgress(current)) { renderReportStatus(); return; }
     const checked = C.validateDailyReport({ date: $('reportDate').value, operatorCode: state.profile.operatorCode, machine: $('reportMachine').value, shift: $('reportShift').value, jobs: collectJobs(), dailySalary: state.profile.dailySalary || 0, note: $('reportNote').value });
     if (!checked.ok) return setStatus($('reportStatus'), checked.errors.join(' '), 'error');
     if (checked.value.jobs.some(job => !job.batchId || !state.batches[job.batchId])) return setStatus($('reportStatus'), 'ஒவ்வொரு Job-க்கும் உங்களுக்கு ஒதுக்கப்பட்ட production batch தேர்வு செய்ய வேண்டும்.', 'error');
     const record = { ...checked.value, requestId: C.newId('REPORT'), ownerUid: state.user.uid, operatorName: state.profile.displayName || state.user.displayName || '', status: 'PENDING', requestedAt: firebase.database.ServerValue.TIMESTAMP, clientVersion: C.VERSION };
-    const button = $('reportForm').querySelector('button[type=submit]'); button.disabled = true;
-    try { await state.db.ref(`cncManager/reportRequests/${state.user.uid}/${checked.value.date}`).set(record); setStatus($('reportStatus'), `${checked.value.date} report submitted. Backend is verifying Part 1–4, OCR confirmation, insert links, clock gaps and totals.`, 'warn'); }
-    catch (error) { setStatus($('reportStatus'), error.message, 'error'); }
-    finally { button.disabled = false; }
+    const button = $('reportForm').querySelector('button[type=submit]');
+    state.reportSaving = true;
+    button.disabled = true;
+    setStatus($('reportStatus'), 'ரிப்போர்ட் அனுப்பப்படுகிறது…', 'warn');
+    try {
+      await state.db.ref(`cncManager/reportRequests/${state.user.uid}/${checked.value.date}`).set(record);
+      if ($('reportDate').value === selectedDate) {
+        const latest = state.reportRequests[selectedDate];
+        if (latest?.requestId === record.requestId) renderReportStatus();
+        else setStatus($('reportStatus'), 'ரிப்போர்ட் அனுப்பப்பட்டது. சரிபார்ப்பு இன்னும் முடியவில்லை.', 'warn');
+      }
+    } catch (error) {
+      if ($('reportDate').value === selectedDate) setStatus($('reportStatus'), `ரிப்போர்ட் சேவ் ஆகவில்லை: ${error.message}`, 'error');
+    } finally {
+      state.reportSaving = false;
+      button.disabled = isReportInProgress(state.reportRequests[$('reportDate').value]);
+    }
   }
 
   async function captureMachineScreen(job, part, file) {
+    state.reportDirty = true;
     const status = $(`job${job}Part${part}OcrStatus`); const type = String(file.type || '').toLowerCase();
     if (!/^image\/(jpeg|png|webp)$/.test(type) || file.size > 10 * 1024 * 1024) return setStatus(status, 'JPG/PNG/WebP photo மட்டும்; அதிகபட்சம் 10 MB.', 'error');
     const captureId = C.safeKey(C.newId('SCREEN')); const safeName = String(file.name || `screen-${Date.now()}.jpg`).replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 120); const storagePath = `cncManager/jobScreens/${state.user.uid}/${captureId}/${safeName}`; const ref = state.storage.ref(storagePath);
@@ -383,6 +404,7 @@
   }
 
   function applyVoiceCommand() {
+    state.reportDirty = true;
     const parsed = C.parseVoiceCommand($('voiceTranscript').value); if (!parsed.ok) return setStatus($('voiceEntryStatus'), parsed.error, 'error');
     const { jobNumber: job, partNumber: part } = parsed.fields; if (part > 1) $(`job${job}Part${part}Enabled`).checked = true;
     const mappings = [['machine', 'Machine'], ['side', 'Side'], ['cycleMinutes', 'Cycle'], ['rpm', 'Rpm'], ['sideRate', 'Rate'], ['programNo', 'Program'], ['partNo', 'No']]; const changed = [];
@@ -405,8 +427,53 @@
     if (latestIssue && latestIssue.status !== 'PENDING') setStatus($('issueStatus'), `Latest issue: ${latestIssue.status}${latestIssue.error ? ` — ${latestIssue.error}` : ''}`, /APPROVED|DISPENSED|PROCESSED/.test(latestIssue.status) ? 'ok' : /PENDING|AWAITING|PROCESSING/.test(latestIssue.status) ? 'warn' : 'error');
     const latestReturn = values(state.returnRequests).sort((a, b) => C.number(b.requestedAt) - C.number(a.requestedAt))[0];
     if (latestReturn && latestReturn.status !== 'PENDING') setStatus($('returnStatus'), `Latest return: ${latestReturn.status}${latestReturn.error ? ` — ${latestReturn.error}` : ''}`, /APPROVED|CLOSED|INDEXED|PROCESSED/.test(latestReturn.status) ? 'ok' : /AWAITING|PENDING/.test(latestReturn.status) ? 'warn' : 'error');
-    const date = $('reportDate')?.value; const report = date ? state.reportRequests[date] : null;
-    if (report) setStatus($('reportStatus'), `Report ${date}: ${report.status}${report.error ? ` — ${report.error}` : report.submittedLate ? ' — submitted after configured deadline' : ''}`, report.status === 'PROCESSED' ? 'ok' : /PENDING|PROCESSING/.test(report.status) ? 'warn' : 'error');
+    renderReportStatus();
+  }
+
+  function isReportInProgress(request) {
+    return request?.status === 'PENDING' || request?.status === 'PROCESSING';
+  }
+
+  function renderReportStatus() {
+    const date = $('reportDate').value;
+    const request = state.reportRequests[date];
+    $('reportForm').querySelector('button[type=submit]').disabled = state.reportSaving || isReportInProgress(request);
+    if (!request) return;
+    if (isReportInProgress(request)) {
+      setStatus($('reportStatus'), `${date}: ரிப்போர்ட் அனுப்பப்பட்டது. சரிபார்ப்பு நிலுவையில் உள்ளது.`, 'warn');
+    } else if (request.status === 'PROCESSED' && state.reports[date]) {
+      setStatus($('reportStatus'), `${date}: ரிப்போர்ட் சேவ் ஆனது.${request.submittedLate ? ' நேரக்கெடுவுக்குப் பிறகு அனுப்பப்பட்டது.' : ''}`, 'ok');
+    } else if (request.status === 'PROCESSED') {
+      setStatus($('reportStatus'), `${date}: சரிபார்ப்பு முடிந்தது. சேவ் ஆன ரிப்போர்ட் வர காத்திருக்கிறது.`, 'warn');
+    } else {
+      setStatus($('reportStatus'), `${date}: ${request.status || 'Unknown'}${request.error ? ` · ${request.error}` : ''}`, 'error');
+    }
+  }
+
+  function renderSavedReportSummary() {
+    const date = $('reportDate').value;
+    const report = state.reports[date];
+    const panel = $('savedReportSummary');
+    panel.hidden = !report;
+    if (!report) { panel.textContent = ''; return; }
+    const parts = C.asArray(report.jobs).map((raw, index) => {
+      const job = C.normalizeJob(raw, index);
+      const operations = job.parts.map(part => {
+        const cycle = C.cyclePerformance(part.estimatedCycleMinutes, part.cycleMinutes);
+        const compare = cycle.status === 'NOT RECORDED' ? '—' : `${cycle.variancePercent.toFixed(1)}%`;
+        return `S${part.number} ${part.machine}: ${cycle.estimatedCycleMinutes || '—'} / ${cycle.actualCycleMinutes || '—'} நிமி (${compare})`;
+      }).join(' · ');
+      const inserts = job.insertUsed ? job.insertUsages.map(usage => usage.sku).filter(Boolean).join(', ') || '—' : 'இல்லை';
+      return `${job.name} | ${job.workMachine || report.machine || '—'} | Actual: ${job.actual} | Cycle (Target / Actual): ${operations || '—'} | Inserts: ${inserts}`;
+    });
+    panel.textContent = [`கடைசியாக சேவ் ஆன ரிப்போர்ட் · ${date} · Shift ${report.shift || '—'}`, ...parts].join('\n');
+  }
+
+  function syncReportView() {
+    const date = $('reportDate').value;
+    if (!state.reportDirty && !state.reportSaving) loadReport(date);
+    renderSavedReportSummary();
+    renderReportStatus();
   }
 
   function renderHistory() {
@@ -414,7 +481,7 @@
     $('issueHistoryRows').innerHTML = issues.map(row => { const metrics = row.lifeMetrics || C.lifeMetrics({ ...(row.metrics || {}), quantity: row.quantity, consumedQuantity: row.consumedQuantity, unitValue: row.unitValue }); return `<tr><td data-label="Date">${stamp(row.issuedAt)}</td><td data-label="Machine">${C.escapeHtml(row.machine)}</td><td data-label="SKU"><b>${C.escapeHtml(row.sku)}</b></td><td data-label="Qty">${C.number(row.quantity)}</td><td data-label="Status">${badge(row.status)} ${C.escapeHtml(row.returnAction || '')}</td><td data-label="Life">${metrics.goodPartsPerEdge.toFixed(1)} good/edge · ${metrics.cuttingMinutesPerEdge.toFixed(1)} min/edge</td></tr>`; }).join('') || emptyRow(6, 'No issue history.');
     const reports = Object.entries(state.reports || {}).map(([key, row]) => ({ _key: key, ...(row || {}) })).sort((a, b) => String(b.date).localeCompare(String(a.date)));
     $('myReportRows').innerHTML = reports.map(row => { const totals = C.reportTotals(row); const normalized = C.asArray(row.jobs).map((raw, index) => C.normalizeJob(raw, index)); const machines = [...new Set(normalized.map(job => job.workMachine).filter(Boolean))]; const jobs = normalized.map(job => { const parts = job.parts.map(part => { const performance = C.cyclePerformance(part.estimatedCycleMinutes, part.cycleMinutes); return `S${part.number} ${part.machine}: Target ${part.estimatedCycleMinutes || '—'} / Actual ${part.cycleMinutes || '—'} min · ${performance.status}`; }).join(' | '); return `${job.name}: ${parts} · Insert ${job.insertUsed ? job.insertUsages.map(usage => usage.sku).join(', ') : 'NOT USED'} · ${job.status || C.jobProcessStatus(job)}`; }).join(' / '); return `<tr><td data-label="Date">${C.escapeHtml(row.date)}</td><td data-label="Machine">${C.escapeHtml(machines.join(' + ') || row.machine)}</td><td data-label="Jobs / Status" class="wrap">${C.escapeHtml(jobs)}</td><td data-label="Presence / Break / Net">${durationLabel(totals.presenceMinutes)} / ${durationLabel(totals.breakMinutes)} / ${durationLabel(totals.netActiveMinutes)}</td><td data-label="Good / Rejected">${totals.good} / ${totals.rejected}</td><td data-label="Action"><button class="edit-report" data-date="${row.date}">Edit</button></td></tr>`; }).join('') || emptyRow(6, 'No daily reports.');
-    document.querySelectorAll('.edit-report').forEach(button => button.addEventListener('click', () => { $('reportDate').value = button.dataset.date; loadReport(button.dataset.date); showPage('daily'); }));
+    document.querySelectorAll('.edit-report').forEach(button => button.addEventListener('click', () => { $('reportDate').value = button.dataset.date; loadReport(button.dataset.date); renderSavedReportSummary(); renderReportStatus(); showPage('daily'); }));
   }
 
   function renderNotices() {
@@ -445,7 +512,7 @@
     const base = 'cncManager'; const uid = state.user.uid;
     listen(`${base}/publicMaster/inserts`, 'inserts', renderMasters); listen(`${base}/publicInventory`, 'inventory', renderMasters);
     state.db.ref(`${base}/operatorAssignments/${uid}`).on('value', snapshot => { state.batches = snapshot.val() || {}; state.assignmentsLoaded = true; renderProductionBatches(); renderIssueMachines(); }, error => setStatus($('globalStatus'), error.message, 'error')); listen(`${base}/batchUpdateRequests/${uid}`, 'batchRequests', renderBatchRequests);
-    listen(`${base}/operatorData/${uid}/issues`, 'issues', () => { renderOpenIssues(); refreshJobInsertOptions(); }); listen(`${base}/operatorReportViews/${uid}`, 'reports', () => { renderHistory(); loadReport($('reportDate').value); });
+    listen(`${base}/operatorData/${uid}/issues`, 'issues', () => { renderOpenIssues(); refreshJobInsertOptions(); }); listen(`${base}/operatorReportViews/${uid}`, 'reports', () => { renderHistory(); syncReportView(); });
     listen(`${base}/publicMachineState`, 'machineState', () => { renderIssueMachines(); renderOpenIssues(); });
     listen(`${base}/reportRequests/${uid}`, 'reportRequests', renderRequests);
     listen(`${base}/screenOcrRequests/${uid}`, 'ocrRequests', renderOcrRequests);
@@ -460,7 +527,10 @@
     $('issueSku').addEventListener('change', updateIssueSku); $('issueForm').addEventListener('submit', submitIssue);
     $('returnAction').addEventListener('change', updateReturnFields); $('returnIssue').addEventListener('change', updateLifePreview);
     ['returnGood', 'returnReject', 'returnMinutes', 'returnEdges', 'returnUnused'].forEach(id => $(id).addEventListener('input', updateLifePreview));
-    $('returnForm').addEventListener('submit', submitReturn); $('reportForm').addEventListener('submit', saveReport); $('reportDate').addEventListener('change', () => { loadReport($('reportDate').value); renderRequests(); renderOcrRequests(); }); $('reportMachine').addEventListener('change', updateReportTotals);
+    $('returnForm').addEventListener('submit', submitReturn); $('reportForm').addEventListener('submit', saveReport); $('reportDate').addEventListener('change', () => { loadReport($('reportDate').value); renderSavedReportSummary(); renderRequests(); renderOcrRequests(); }); $('reportMachine').addEventListener('change', updateReportTotals);
+    const markReportEdited = event => { if (event.target.id !== 'reportDate') state.reportDirty = true; };
+    $('reportForm').addEventListener('input', markReportEdited);
+    $('reportForm').addEventListener('change', markReportEdited);
     $('startVoiceEntry').addEventListener('click', startVoiceEntry); $('applyVoiceEntry').addEventListener('click', applyVoiceCommand);
     updateReturnFields();
   }
