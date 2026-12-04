@@ -13,9 +13,10 @@ const HOST = '127.0.0.1:19092';
 if (process.env.FIREBASE_DATABASE_EMULATOR_HOST !== HOST) throw new Error('Only run this test against the dedicated local demo emulator.');
 process.env.ERP_REPORT_DB_INSTANCE = PROJECT;
 process.env.ERP_REPORT_DB_REGION = 'us-central1';
-const { processOperatorDailyReport: handler } = require('../functions/index.cjs');
+const automatic = process.env.ERP_EXPECT_AUTOMATIC_TRIGGER === '1';
+const handler = automatic ? null : require('../functions/index.cjs').processOperatorDailyReport;
 
-test('authorized Operator submits; backend checks and saves; Admin and Operator see separate views', {timeout:20000}, async () => {
+test('authorized Operator submits; backend checks and saves; Admin and Operator see separate views', {timeout:automatic ? 90000 : 20000}, async () => {
   const env = await initializeTestEnvironment({ projectId:PROJECT, database:{host:'127.0.0.1',port:19092,rules:fs.readFileSync('database.rules.json','utf8')} });
   const app = initializeApp({ projectId:PROJECT, databaseURL:`http://${HOST}?ns=${PROJECT}` });
   const root = getDatabase(app).ref('cncManager');
@@ -53,14 +54,26 @@ test('authorized Operator submits; backend checks and saves; Admin and Operator 
     const clientPath = `cncManager/${path}`;
     const publish = async (id, count, batchId) => {
       await set(ref(op,clientPath), submission(id,count,batchId));
+      if (automatic) return { async run() {
+        for (let attempt = 0; attempt < 125; attempt += 1) {
+          const current = (await root.child(path).get()).val();
+          if (current?.requestId === id && ['PROCESSED','REJECTED','FAILED'].includes(current.status)) return current.status;
+          await new Promise(resolve => setTimeout(resolve, 150));
+        }
+        throw new Error('The Firebase emulator did not process the submitted report automatically.');
+      } };
       const snapshot = await root.child(path).get();
       const event = { params:{uid:'operator',date}, data:{after:snapshot} };
       return { event, run: () => handler.run(event) };
     };
     const initial = await publish('report-1',100);
-    await assertFails(set(ref(op,clientPath), submission('duplicate',100)));
-    const result = await Promise.all([initial.run(), initial.run()]);
-    assert.deepEqual(result.sort(), ['IGNORED','PROCESSED']);
+    if (automatic) {
+      assert.equal(await initial.run(),'PROCESSED');
+    } else {
+      await assertFails(set(ref(op,clientPath), submission('duplicate',100)));
+      const result = await Promise.all([initial.run(), initial.run()]);
+      assert.deepEqual(result.sort(), ['IGNORED','PROCESSED']);
+    }
     const adminReport = (await get(ref(admin,`cncManager/${saved}`))).val();
     const operatorReport = (await get(ref(op,`cncManager/${privateView}`))).val();
     assert.equal(adminReport.dailySalary,600);
@@ -80,7 +93,7 @@ test('authorized Operator submits; backend checks and saves; Admin and Operator 
     assert.equal(await (await publish('report-4',95)).run(),'PROCESSED');
     assert.equal((await root.child(privateView).get()).val().jobs[0].actual,95);
     assert.equal((await root.child('operatorData/operator/reports/2026-12-03').get()).val().note,'old record');
-    assert.equal(await initial.run(),'IGNORED');
+    if (!automatic) assert.equal(await initial.run(),'IGNORED');
   } finally {
     await env.cleanup();
     await deleteApp(app);

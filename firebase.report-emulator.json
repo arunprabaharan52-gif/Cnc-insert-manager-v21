@@ -1,0 +1,10 @@
+{
+  "functions": { "source": "functions" },
+  "database": { "rules": "database.rules.json" },
+  "emulators": {
+    "database": { "host": "127.0.0.1", "port": 19092 },
+    "functions": { "host": "127.0.0.1", "port": 15002 },
+    "eventarc": { "host": "127.0.0.1", "port": 19299 },
+    "ui": { "enabled": false }
+  }
+}
