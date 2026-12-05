@@ -13,9 +13,10 @@
   <script defer src="https://www.gstatic.com/firebasejs/12.18.0/firebase-database-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/12.18.0/firebase-storage-compat.js"></script>
   <script defer src="./firebase-config.js?v=37.4"></script>
-  <script defer src="./v31-core.js?v=37.4"></script>
+  <script defer src="./v31-core.js?v=37.4-spark.1"></script>
   <script defer src="./access-control.js?v=37.4"></script>
-  <script defer src="./admin-app.js?v=37.4"></script>
+  <script defer src="./erp/planning.js?v=38-plan1"></script>
+  <script defer src="./admin-app.js?v=37.4-spark.1"></script>
 </head>
 <body class="cnc-auth-pending">
 <div id="appLoading" class="loading-bar" aria-hidden="true"></div>
@@ -54,9 +55,24 @@
         <div id="turnoverChart" class="turnover-chart" role="img" aria-label="Monthly company turnover chart"></div>
         <div class="chart-legend"><span><i class="legend-swatch confirmed"></i>Confirmed turnover</span><span><i class="legend-swatch production"></i>Production-derived revenue</span><span><i class="legend-line"></i>Monthly target</span></div>
       </div>
-      <div class="card"><h3>Shift &amp; Operator Performance</h3><p class="muted">Percentage = selected-date Actual output ÷ Target output.</p><div id="shiftPerformance" class="shift-performance"></div></div>
+      <div class="card"><h3>Shift &amp; Operator Performance</h3><p class="muted">Percentage = selected-date Actual output ÷ Target output. Submitted counts people, not reports. Current roster is shown separately.</p><div id="shiftPerformance" class="shift-performance"></div></div>
     </div>
     <div class="card section-space"><h3>Operator percentage — selected date</h3><div class="table-wrap"><table><thead><tr><th>Operator</th><th>Code</th><th>Shift</th><th>Target</th><th>Actual</th><th>Percentage</th><th>Used Insert Qty</th><th>Used Insert Value</th></tr></thead><tbody id="operatorPerformanceRows"></tbody></table></div></div>
+    <div class="card section-space">
+      <h3>Machine / Job Status</h3>
+      <p class="muted">பதிவு செய்யப்பட்ட Job நிலை. மெஷின் சென்சார் தரவு அல்ல.</p>
+      <div id="shopFloorToday" class="grid two"></div>
+    </div>
+    <div class="card section-space">
+      <h3>Today's Production Balance</h3>
+      <p class="muted">நல்ல பீஸ்களின் உற்பத்தி மதிப்பிலிருந்து, (உற்பத்தி + setup நேரம்) × அதிகபட்ச machine rate கழித்த மதிப்பீடு. இது invoice turnover அல்லது இறுதி லாபம் அல்ல; material, insert மற்றும் tooling செலவுகள் இதில் சேரவில்லை.</p>
+      <div class="table-wrap"><table class="mobile-cards"><thead><tr><th>Job / Machine</th><th>Good / Reject</th><th>Production value</th><th>Machine cost</th><th>Balance ₹</th><th>Balance %</th></tr></thead><tbody id="dailyBalanceRows"></tbody></table></div>
+    </div>
+    <div class="card section-space">
+      <h3>Machine Stops &amp; Shift Follow-up</h3>
+      <p class="muted">தேர்ந்தெடுத்த தேதியில் சேவ் ஆன காரணங்கள் மற்றும் அடுத்த நடவடிக்கை. பழைய பதிவில் காரணம் இல்லையென்றால் ‘பதிவு இல்லை’ என வரும்.</p>
+      <div class="table-wrap"><table class="mobile-cards"><thead><tr><th>Machine / Shift</th><th>Job / Operator</th><th>Work %</th><th>Stop / Reason</th><th>Action / Owner / Due</th></tr></thead><tbody id="dailyExceptionRows"></tbody></table></div>
+    </div>
     <div id="dashboardSecondaryKpis" class="grid section-space"></div>
     <div class="grid two section-space no-print">
       <form id="companyProfileForm" class="card" novalidate>
@@ -155,6 +171,22 @@
     </div>
 
     <div class="section-space">
+      <details class="card section-space">
+        <summary><b>Quick Side Plan · இன்று மற்றும் மீதமுள்ள வேலை</b></summary>
+        <p class="muted">ஒரு machine, ஒரு side. இடைவேளை கழித்த பின் கிடைக்கும் நிமிடங்களைப் போடவும். இது உற்பத்தித் திட்டக் கணக்கு, machine booking அல்ல.</p>
+        <form id="quickSidePlan">
+          <div class="form-grid three">
+            <label class="field">PO quantity<input name="quantity" type="number" min="1" max="100000000" step="1" required></label>
+            <label class="field">Already completed this side<input name="completed" type="number" min="0" step="1" value="0" required></label>
+            <label class="field">Cycle min / piece<input name="cycle" type="number" min="0.01" max="1440" step="0.01" required></label>
+            <label class="field">Setup minutes remaining<input name="setup" type="number" min="0" max="43200" step="0.01" value="0" required></label>
+            <label class="field">Minutes left in current shift<input name="today" type="number" min="0" max="1440" step="0.01" value="450" required></label>
+            <label class="field">Net minutes per future shift<input name="shift" type="number" min="1" max="1440" step="0.01" value="450" required></label>
+          </div>
+          <div class="actions"><button class="primary" type="submit">Calculate side plan</button></div>
+          <p id="quickSideResult" class="summary-strip" role="status"></p>
+        </form>
+      </details>
       <form id="estimateForm" class="card" novalidate>
         <h3>4. Job Planning &amp; Cost Estimate</h3>
         <p class="muted">Drawing/PO, quantity, Side-wise machine, cycle, setup, tool மற்றும் insert edge-life அடிப்படையில் நாட்கள் மற்றும் செலவு கணக்கிடப்படும். Operations தொடர்ச்சியாக முடியும் conservative plan பயன்படுத்தப்படுகிறது.</p>
@@ -249,7 +281,7 @@
 
   <section id="reports" class="page">
     <div class="page-title"><h2>Daily Reports</h2><div class="actions no-print"><input id="reportFrom" type="date" aria-label="Report from date"><input id="reportTo" type="date" aria-label="Report to date"><button id="exportReports">Export safe CSV</button></div></div>
-    <div class="card"><h3>Pending / rejected report requests</h3><div class="table-wrap"><table><thead><tr><th>Requested</th><th>Date</th><th>Operator</th><th>Status</th><th>Error / audit note</th></tr></thead><tbody id="reportRequestRows"></tbody></table></div></div>
+    <div class="card"><h3>Report approvals</h3><p id="reportReviewFeedback" class="notice hidden" role="status"></p><div class="table-wrap"><table><thead><tr><th>Requested</th><th>Date</th><th>Operator</th><th>Status</th><th>Error / audit note</th><th>Action</th></tr></thead><tbody id="reportRequestRows"></tbody></table></div></div>
     <div class="card"><div class="table-wrap"><table><thead><tr><th>Date</th><th>Operator</th><th>Shift</th><th>Machine</th><th>Jobs / Parts / Side route / Status</th><th>Rate / Cost / Decision</th><th>Presence</th><th>Actual break</th><th>Operator net active</th><th>Machine run total</th><th>Target</th><th>Actual</th><th>Good</th><th>Rejected</th><th>Coolant</th><th>Oil</th><th>Salary / ₹ per good</th><th>Updated</th></tr></thead><tbody id="reportRows"></tbody></table></div></div>
     <div class="card"><div class="page-title"><div><h3>Insert purchase / setup summary</h3><p class="muted">Average actual output configured expected / edge-ஐ எட்டினால் CONTINUE; இல்லையெனில் REVIEW. Sample count பார்த்த பிறகே purchase முடிவு செய்யவும்.</p></div><button id="exportEdgePerformance" class="no-print">Export edge CSV</button></div><div class="table-wrap"><table><thead><tr><th>SKU / Brand / Grade</th><th>Machine · Job · Part</th><th>Samples / Edges</th><th>Avg good / edge</th><th>Expected</th><th>GOOD / POOR samples</th><th>Decision</th></tr></thead><tbody id="edgeSummaryRows"></tbody></table></div></div>
     <div class="card"><h3>Insert edge performance — detailed evidence</h3><p class="muted">ஒவ்வொரு INDEX/REPLACE entry-யும் தனி edge result. Expected good parts / edge-ஐ எட்டினால் GOOD; இல்லையெனில் POOR.</p><div class="table-wrap"><table><thead><tr><th>Date</th><th>SKU / Brand / Grade</th><th>Machine · Job · Part</th><th>Edge</th><th>Good</th><th>Reject</th><th>Cut min</th><th>Expected</th><th>Result</th></tr></thead><tbody id="edgePerformanceRows"></tbody></table></div></div>
@@ -257,7 +289,7 @@
 
   <section id="users" class="page">
     <div class="page-title"><h2>User Access</h2></div>
-    <div class="card"><h3>Pending account requests</h3><div class="table-wrap"><table><thead><tr><th>Name / email</th><th>Requested</th><th>Operator code</th><th>Shift</th><th>Daily salary ₹</th><th>Action</th></tr></thead><tbody id="roleRequestRows"></tbody></table></div></div>
+    <div class="card"><h3>Pending account requests</h3><p class="muted">Operator முதலில் login request அனுப்ப வேண்டும். பிறகு பெயர், code, shift சரிபார்த்து Approve செய்யவும்.</p><div> class="table-wrap"><table><thead><tr><th>Operator name / login email</th><th>Requested</th><th>Operator code</th><th>Shift</th><th>Daily salary ₹</th><th>Action</th></tr></thead><tbody id="roleRequestRows"></tbody></table></div></div>
     <div class="card"><h3>Approved users</h3><div class="table-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Operator code</th><th>Shift</th><th>Daily salary ₹</th><th>Status</th><th>Action</th></tr></thead><tbody id="userRows"></tbody></table></div></div>
   </section>
 
@@ -279,6 +311,22 @@
   </section>
 </main>
 
+<dialog id="reportReviewDialog" aria-labelledby="reportReviewTitle">
+  <form class="dialog-body" id="reportReviewForm">
+    <h2 id="reportReviewTitle">Review Daily Report</h2>
+    <p id="reportReviewContext"></p>
+    <div id="reportReviewJobs"></div>
+    <label class="field section-space" for="reportReviewReason">Reason to return for correction
+      <textarea id="reportReviewReason" maxlength="300" rows="2"></textarea>
+    </label>
+    <p id="reportReviewError" class="notice hidden" role="alert"></p>
+    <div class="actions">
+      <button type="button" id="closeReportReview">Close</button>
+      <button type="submit" value="return">Return for correction</button>
+      <button class="good" type="submit" value="approve">Approve &amp; save</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="confirmDialog"><form method="dialog" class="dialog-body"><h2 id="confirmTitle">Confirm</h2><p id="confirmMessage"></p><div id="confirmInputWrap" class="field hidden"><label for="confirmInput">Type confirmation phrase</label><input id="confirmInput" autocomplete="off"></div><div class="dialog-actions"><button value="cancel">Cancel</button><button id="confirmOk" class="danger" value="confirm">Confirm</button></div></form></dialog>
 </body>
 </html>

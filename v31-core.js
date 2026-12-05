@@ -175,6 +175,29 @@
     return { batchId: text(raw.batchId, 180), estimateId: text(raw.estimateId, 180), companyId: text(raw.companyId, 180), companyName: text(raw.companyName, 120), jobMasterId: text(raw.jobMasterId, 180), jobName: text(raw.jobName, 120), partNo: text(raw.partNo, 100).toUpperCase(), poNumber: text(raw.poNumber, 100).toUpperCase(), drawingId: text(raw.drawingId, 180), drawingNo: text(raw.drawingNo, 100).toUpperCase(), drawingRevision: text(raw.drawingRevision, 40).toUpperCase(), drawingStoragePath: text(raw.drawingStoragePath, 500), assignedOperatorUid: text(raw.assignedOperatorUid, 180), assignedOperatorCode: text(raw.assignedOperatorCode, 80).toUpperCase(), assignedOperatorName: text(raw.assignedOperatorName, 120), targetQty: Math.max(0, Math.trunc(number(raw.targetQty))), dueDate: text(raw.dueDate, 10), operationCount, operations, requireActualCycle: raw.requireActualCycle === true, inspectionComplete: raw.inspectionComplete === true, oilingComplete: raw.oilingComplete === true, packingComplete: raw.packingComplete === true, dispatchReady: raw.dispatchReady === true, hold: raw.hold === true, active: raw.active !== false, createdAt: raw.createdAt || '', updatedAt: raw.updatedAt || '' };
   }
 
+  // Publish only the fields needed on Operator screens, not quote/rate or cost records.
+  function operatorBatchView(raw) {
+    const row = normalizeProductionBatch(raw);
+    const keys = ['batchId','companyId','companyName','jobMasterId','jobName','partNo','poNumber','drawingNo','drawingRevision','drawingStoragePath','assignedOperatorUid','targetQty','dueDate','operationCount','requireActualCycle','inspectionComplete','oilingComplete','packingComplete','dispatchReady','hold','active','createdAt','updatedAt'];
+    const opKeys = ['number','name','machine','cycleMinutes','rpm','programNo','state','operatorUid','startedAt','completedAt','completedQty','actualCycleMinutes'];
+    const pick = (input, fields) => Object.fromEntries(fields.map(key => [key, input[key]]));
+    return { ...pick(row, keys), operations: row.operations.map(operation => pick(operation, opKeys)) };
+  }
+
+  function batchAssignmentUpdates(next, previousUid = '', patch = null) {
+    const validKey = key => typeof key === 'string' && key && key.length <= 180 && !/[.#$\[\]/\x00-\x1f\x7f]/.test(key);
+    const id = next?.batchId;
+    const uid = next?.assignedOperatorUid;
+    if (!validKey(id) || (uid && !validKey(uid)) || (previousUid && !validKey(previousUid))) throw new Error('Invalid batch or operator assignment.');
+    const updates = {};
+    const canonicalPath = `productionBatches/${id}`;
+    if (patch) Object.entries(patch).forEach(([key, value]) => { updates[`${canonicalPath}/${key}`] = value; });
+    else updates[canonicalPath] = next;
+    if (previousUid && previousUid !== uid) updates[`operatorAssignments/${previousUid}/${id}`] = null;
+    if (uid) updates[`operatorAssignments/${uid}/${id}`] = operatorBatchView(next);
+    return updates;
+  }
+
   function productionBatchStatus(raw = {}) {
     const batch = normalizeProductionBatch(raw); const operations = batch.operations;
     if (batch.hold) return 'ON HOLD';
@@ -342,17 +365,59 @@
     inserts.forEach(insert => { const quantity = Math.max(0, availableStock(raw.inventory, raw.ledger, insert.sku, date)); totalInsertQuantity += quantity; totalInsertValue += quantity * Math.max(0, number(insert.unitValue)); });
     const usedInsertQuantity = issues.reduce((sum, row) => sum + consumedIssueQuantity(row), 0); const usedInsertValue = issues.reduce((sum, row) => sum + consumedIssueQuantity(row) * Math.max(0, number(row.unitValue)), 0);
     const production = reports.reduce((sum, report) => { const totals = reportTotals(report); sum.good += totals.good; sum.actual += totals.actual; sum.target += totals.target; sum.revenue += totals.todayRevenue; sum.costMax += totals.todayCostMax; sum.profitableJobs += totals.profitableJobs; sum.borderlineJobs += totals.borderlineJobs; sum.notSuitableJobs += totals.notSuitableJobs; sum.rateIncompleteJobs += totals.rateIncompleteJobs; return sum; }, { good: 0, actual: 0, target: 0, revenue: 0, costMax: 0, profitableJobs: 0, borderlineJobs: 0, notSuitableJobs: 0, rateIncompleteJobs: 0 });
-    const shiftPerformance = Object.fromEntries(['A', 'B'].map(shift => {
-      const rows = reports.filter(row => text(row.shift, 1).toUpperCase() === shift); const totals = rows.reduce((sum, report) => { const value = reportTotals(report); sum.target += value.target; sum.actual += value.actual; return sum; }, { target: 0, actual: 0 });
-      const activeOperators = operators.filter(row => text(row.shift, 1).toUpperCase() === shift).length; return [shift, { shift, activeOperators, reports: rows.length, target: totals.target, actual: totals.actual, percentage: totals.target > 0 ? totals.actual / totals.target * 100 : 0 }];
+    const shiftCode = row => text(row.shift, 10).toUpperCase();
+    const operatorCode = row => text(row.code || row.operatorCode, 80).toUpperCase();
+    const summarizeReports = rows => {
+      const totals = rows.reduce((sum, report) => {
+        const value = reportTotals(report);
+        sum.target += value.target; sum.actual += value.actual;
+        return sum;
+      }, { target: 0, actual: 0 });
+      return {
+        ...totals, reports: rows.length,
+        submittedOperators: new Set(rows.map(row => text(row.operatorCode, 80).toUpperCase()).filter(Boolean)).size,
+        percentage: totals.target > 0 ? totals.actual / totals.target * 100 : null
+      };
+    };
+    const shifts = ['A', 'B'];
+    const shiftPerformance = Object.fromEntries(shifts.map(shift => {
+      const rows = reports.filter(row => shiftCode(row) === shift);
+      const activeOperators = new Set(operators.filter(row => shiftCode(row) === shift).map(operatorCode).filter(Boolean)).size;
+      return [shift, { shift, activeOperators, ...summarizeReports(rows) }];
     }));
+    const combinedShiftPerformance = summarizeReports(reports.filter(row => shifts.includes(shiftCode(row))));
     const operatorGroups = new Map();
-    operators.forEach(row => { const code = text(row.code || row.operatorCode, 80).toUpperCase(); if (code) operatorGroups.set(code, { code, name: text(row.name || row.displayName, 120), shift: text(row.shift, 1).toUpperCase(), active: true, target: 0, actual: 0, insertQuantity: 0, insertValue: 0 }); });
-    reports.forEach(report => { const code = text(report.operatorCode, 80).toUpperCase(); if (!code) return; const current = operatorGroups.get(code) || { code, name: text(report.operatorName, 120), shift: text(report.shift, 1).toUpperCase(), active: false, target: 0, actual: 0, insertQuantity: 0, insertValue: 0 }; const totals = reportTotals(report); current.target += totals.target; current.actual += totals.actual; if (!current.name) current.name = text(report.operatorName, 120); if (!current.shift) current.shift = text(report.shift, 1).toUpperCase(); operatorGroups.set(code, current); });
-    issues.forEach(issue => { const code = text(issue.operatorCode, 80).toUpperCase(); if (!code) return; const current = operatorGroups.get(code) || { code, name: '', shift: '', active: false, target: 0, actual: 0, insertQuantity: 0, insertValue: 0 }; const quantity = consumedIssueQuantity(issue); current.insertQuantity += quantity; current.insertValue += quantity * Math.max(0, number(issue.unitValue)); operatorGroups.set(code, current); });
-    const operatorPerformance = [...operatorGroups.values()].map(row => ({ ...row, percentage: row.target > 0 ? row.actual / row.target * 100 : 0 })).sort((a, b) => b.percentage - a.percentage || a.code.localeCompare(b.code));
+    const emptyOperator = (code, name = '', shift = '', active = false) => ({
+      code, name, shift, active, target: 0, actual: 0, insertQuantity: 0, insertValue: 0, reports: 0, reportShifts: new Set()
+    });
+    operators.forEach(row => {
+      const code = operatorCode(row);
+      if (code) operatorGroups.set(code, emptyOperator(code, text(row.name || row.displayName, 120), shiftCode(row), true));
+    });
+    reports.forEach(report => {
+      const code = text(report.operatorCode, 80).toUpperCase();
+      if (!code) return;
+      const current = operatorGroups.get(code) || emptyOperator(code);
+      const totals = reportTotals(report);
+      current.target += totals.target; current.actual += totals.actual; current.reports += 1;
+      if (!current.name) current.name = text(report.operatorName, 120);
+      if (shifts.includes(shiftCode(report))) current.reportShifts.add(shiftCode(report));
+      operatorGroups.set(code, current);
+    });
+    issues.forEach(issue => {
+      const code = text(issue.operatorCode, 80).toUpperCase();
+      if (!code) return;
+      const current = operatorGroups.get(code) || emptyOperator(code);
+      const quantity = consumedIssueQuantity(issue);
+      current.insertQuantity += quantity; current.insertValue += quantity * Math.max(0, number(issue.unitValue));
+      operatorGroups.set(code, current);
+    });
+    const operatorPerformance = [...operatorGroups.values()].map(({ reportShifts, ...row }) => ({
+      ...row, shift: row.reports ? shifts.filter(shift => reportShifts.has(shift)).join(' / ') : row.shift,
+      percentage: row.target > 0 ? row.actual / row.target * 100 : null
+    })).sort((a, b) => (b.percentage ?? -1) - (a.percentage ?? -1) || a.code.localeCompare(b.code));
     const totalRevenue = allReports.reduce((sum, report) => sum + reportTotals(report).todayRevenue, 0);
-    return { date, totalInsertQuantity, totalInsertValue, usedInsertQuantity, usedInsertValue, totalRevenue, activeOperatorCount: operators.length, reportCount: reports.length, production, shiftPerformance, operatorPerformance };
+    return { date, totalInsertQuantity, totalInsertValue, usedInsertQuantity, usedInsertValue, totalRevenue, activeOperatorCount: operators.length, reportCount: reports.length, production, shiftPerformance, combinedShiftPerformance, operatorPerformance };
   }
 
   function monthlyBusinessPerformance(rawReports = [], rawTurnover = {}, endValue = '', countValue = 12, fallbackTargetValue = 0) {
@@ -460,16 +525,22 @@
     };
   }
 
+  function normalize12HourInput(value) {
+    if (typeof value !== 'string') return null;
+    const match = value.trim().match(/^(0?[1-9]|1[0-2])(?:[.:]([0-5][0-9]))?$/);
+    return match ? `${match[1].padStart(2, '0')}:${match[2] || '00'}` : null;
+  }
+
   function parse12HourTime(timeValue, periodValue) {
-    const match = text(timeValue, 5).match(/^(0[1-9]|1[0-2]):([0-5][0-9])$/);
-    const period = text(periodValue, 2).toUpperCase();
-    if (!match || !['AM', 'PM'].includes(period)) return null;
-    const hour = Number(match[1]) % 12 + (period === 'PM' ? 12 : 0);
-    return hour * 60 + Number(match[2]);
+    const time = normalize12HourInput(timeValue);
+    const period = typeof periodValue === 'string' ? periodValue.trim().toUpperCase() : '';
+    if (!time || !['AM', 'PM'].includes(period)) return null;
+    const hour = Number(time.slice(0, 2)) % 12 + (period === 'PM' ? 12 : 0);
+    return hour * 60 + Number(time.slice(3));
   }
 
   function format12HourTime(timeValue, periodValue) {
-    return parse12HourTime(timeValue, periodValue) == null ? '—' : `${text(timeValue, 5)} ${text(periodValue, 2).toUpperCase()}`;
+    return parse12HourTime(timeValue, periodValue) == null ? '—' : `${normalize12HourInput(timeValue)} ${periodValue.trim().toUpperCase()}`;
   }
 
   function routeLabel(value) {
@@ -575,10 +646,10 @@
       name: text(raw.name || raw.job, 120),
       partNo: text(raw.partNo, 100),
       workMachine: text(raw.workMachine, 40).toUpperCase(),
-      inTime: text(raw.inTime, 5),
-      inPeriod: text(raw.inPeriod, 2).toUpperCase(),
-      outTime: text(raw.outTime, 5),
-      outPeriod: text(raw.outPeriod, 2).toUpperCase(),
+      inTime: normalize12HourInput(raw.inTime) || '',
+      inPeriod: typeof raw.inPeriod === 'string' ? raw.inPeriod.trim().toUpperCase() : '',
+      outTime: normalize12HourInput(raw.outTime) || '',
+      outPeriod: typeof raw.outPeriod === 'string' ? raw.outPeriod.trim().toUpperCase() : '',
       cycleMinutes: number(raw.cycleMinutes != null ? raw.cycleMinutes : raw.cycle),
       actual: number(raw.actual),
       good: number(raw.good),
@@ -608,6 +679,20 @@
       while (end <= start) end += 1440;
       if (end - start < 1440) normalized.activeMinutes = end - start;
     }
+    normalized.recordedBreakMinutes = number(raw.recordedBreakMinutes);
+    normalized.setupMinutes = number(raw.setupMinutes);
+    normalized.scrapMinutes = number(raw.scrapMinutes);
+    normalized.scrapReason = text(raw.scrapReason, 200);
+    normalized.exceptionNotesV1 = raw.exceptionNotesV1 === true;
+    normalized.downtimeMinutes = number(raw.downtimeMinutes);
+    normalized.downtimeReason = text(raw.downtimeReason, 200);
+    normalized.performanceReason = text(raw.performanceReason, 200);
+    normalized.correctiveAction = text(raw.correctiveAction, 200);
+    normalized.actionOwner = text(raw.actionOwner, 100);
+    normalized.actionDueDate = text(raw.actionDueDate, 10);
+    // Keep downtime in the performance denominator: it must not disguise missed production.
+    normalized.plannedRunMinutes = Math.max(0, normalized.activeMinutes - normalized.recordedBreakMinutes - normalized.setupMinutes - normalized.scrapMinutes);
+    normalized.runMinutes = Math.max(0, normalized.plannedRunMinutes - normalized.downtimeMinutes);
     normalized.status = jobProcessStatus(normalized);
     return normalized;
   }
@@ -696,6 +781,21 @@
       if (job.workMachine && !job.parts.some(part => part.machine === job.workMachine)) errors.push(`${label}: primary machine இந்த Job Part / Side-ல் இருக்க வேண்டும்.`);
       if (!whole(job.actual) || !whole(job.good) || !whole(job.rejected)) errors.push(`Job ${index + 1}: quantities must be whole numbers.`);
       if (!(job.activeMinutes > 0)) errors.push(`Job ${index + 1}: active minutes must be greater than zero.`);
+      if (![job.recordedBreakMinutes, job.setupMinutes, job.scrapMinutes].every(whole))
+        errors.push(`${label}: Break, Setup, Scrap minutes must be whole numbers, zero or more.`);
+      if (job.recordedBreakMinutes + job.setupMinutes + job.scrapMinutes > job.activeMinutes)
+        errors.push(`${label}: Break, Setup and Scrap cannot exceed the job time.`);
+      if (job.scrapMinutes > 10 && !job.scrapReason) errors.push(`${label}: Scrap handling over 10 minutes needs a reason.`);
+      if (!whole(job.downtimeMinutes) || job.downtimeMinutes > job.plannedRunMinutes)
+        errors.push(`${label}: Machine stop minutes must be between zero and the remaining job minutes.`);
+      if (job.downtimeMinutes > 0 && !job.downtimeReason)
+        errors.push(`${label}: Machine stop காரணம் தேவை.`);
+      if (job.actionDueDate && !validIsoDate(job.actionDueDate))
+        errors.push(`${label}: Corrective action due date is invalid.`);
+      const performance = jobPerformance(job, report.machine);
+      if (job.exceptionNotesV1 && performance.needsAction && ((!job.performanceReason && !job.downtimeReason) || !job.correctiveAction))
+        errors.push(`${label}: ${performance.percent.toFixed(1)}% — காரணமும் அடுத்த நடவடிக்கையும் தேவை.`);
+
       if (job.good + job.rejected !== job.actual) errors.push(`Job ${index + 1}: good + rejected must equal actual quantity.`);
       if (!whole(job.coolantCount) || !whole(job.oilCount)) errors.push(`Job ${index + 1}: coolant and oil counts must be whole numbers.`);
       if (!sideFields(job).some(side => side.route !== 'NONE')) errors.push(`Job ${index + 1}: configure at least one Side 1–4 routing process.`);
@@ -710,17 +810,26 @@
     return { ok: errors.length === 0, errors, value: report };
   }
 
+  function jobPerformance(raw, fallbackMachine = '') {
+    const job = normalizeJob(raw);
+    const cycle = jobMachineCycle(job, job.workMachine || fallbackMachine);
+    const target = cycle > 0 ? job.plannedRunMinutes / cycle : 0;
+    const percent = target > 0 ? Math.round((job.actual / target) * 1000) / 10 : null;
+    return { target, percent, needsAction: percent != null && percent <= 90,
+      tone: percent == null ? 'muted' : percent < 80 ? 'badtxt' : percent <= 90 ? 'warn' : 'goodtxt' };
+  }
+
   function reportTotals(report = {}) {
     const jobs = asArray(report.jobs).map(normalizeJob);
     const timeline = workTimeline(jobs);
     const totals = jobs.reduce((sum, job) => {
-      const machineCycle = jobMachineCycle(job, job.workMachine || text(report.machine, 40).toUpperCase());
-      const target = machineCycle > 0 ? job.activeMinutes / machineCycle : 0;
+      const target = jobPerformance(job, report.machine).target;
       sum.target += target;
       sum.actual += job.actual;
       sum.good += job.good;
       sum.rejected += job.rejected;
       sum.machineActiveMinutes += job.activeMinutes;
+      sum.machineCuttingMinutes += job.runMinutes;
       sum.coolantCount += job.coolantCount;
       sum.oilCount += job.oilCount;
       sum.completedJobs += job.status === 'JOB COMPLETE' ? 1 : 0;
@@ -728,7 +837,7 @@
       sum.linkedInserts += job.insertUsages.length;
       const rate = jobRateAnalysis(job, report.machineRates); sum.todayRevenue += rate.todayRevenue; sum.todayCostMin += rate.todayCostMin; sum.todayCostMax += rate.todayCostMax; sum.profitableJobs += rate.rateStatus === 'PROFIT' ? 1 : 0; sum.borderlineJobs += rate.rateStatus === 'BORDERLINE' ? 1 : 0; sum.notSuitableJobs += rate.rateStatus === 'NOT SUITABLE' ? 1 : 0; sum.rateIncompleteJobs += ['RATE NOT SET', 'CYCLE NOT SET', 'QUOTE NOT SET'].includes(rate.rateStatus) ? 1 : 0;
       return sum;
-    }, { target: 0, actual: 0, good: 0, rejected: 0, netActiveMinutes: 0, machineActiveMinutes: 0, coolantCount: 0, oilCount: 0, completedJobs: 0, partOperations: 0, linkedInserts: 0, todayRevenue: 0, todayCostMin: 0, todayCostMax: 0, profitableJobs: 0, borderlineJobs: 0, notSuitableJobs: 0, rateIncompleteJobs: 0 });
+    }, { target: 0, actual: 0, good: 0, rejected: 0, netActiveMinutes: 0, machineActiveMinutes: 0, machineCuttingMinutes: 0, coolantCount: 0, oilCount: 0, completedJobs: 0, partOperations: 0, linkedInserts: 0, todayRevenue: 0, todayCostMin: 0, todayCostMax: 0, profitableJobs: 0, borderlineJobs: 0, notSuitableJobs: 0, rateIncompleteJobs: 0 });
     totals.netActiveMinutes = timeline.ok ? timeline.netActiveMinutes : totals.machineActiveMinutes;
     totals.activeMinutes = totals.netActiveMinutes;
     totals.presenceMinutes = timeline.ok ? timeline.presenceMinutes : totals.netActiveMinutes;
@@ -738,6 +847,73 @@
     totals.labourCostPerGood = totals.good > 0 ? totals.dailySalary / totals.good : null;
     totals.estimatedMarginMin = totals.todayRevenue - totals.todayCostMax; totals.estimatedMarginMax = totals.todayRevenue - totals.todayCostMin;
     return totals;
+  }
+
+  function operatorReportPeriod(period, now = new Date()) {
+    const end = today(now);
+    const date = new Date(end + 'T00:00:00Z');
+    if (period === 'thisMonth' || period === 'twoMonths') {
+      date.setUTCDate(1);
+      if (period === 'twoMonths') date.setUTCMonth(date.getUTCMonth() - 1);
+    } else {
+      const daysBack = period === 'lastSeven' ? 6 : (date.getUTCDay() + 6) % 7;
+      date.setUTCDate(date.getUTCDate() - daysBack);
+    }
+    return { start: date.toISOString().slice(0, 10), end };
+  }
+
+  function operatorReportSummary(reports) {
+    const total = { target: 0, actual: 0, good: 0, rejected: 0, comparable: 0, missingTargets: 0 };
+    for (const report of reports) {
+      for (const [index, raw] of asArray(report.jobs).entries()) {
+        const job = normalizeJob(raw, index);
+        const target = jobPerformance(job, report.machine).target;
+        total.actual += job.actual;
+        total.good += job.good;
+        total.rejected += job.rejected;
+        if (target > 0) {
+          total.target += target;
+          total.comparable += job.actual;
+        } else {
+          total.missingTargets += 1;
+        }
+      }
+    }
+    return { ...total, percent: total.target > 0 ? total.comparable * 100 / total.target : null };
+  }
+
+  function dailyJobBalance(raw, rates, fallbackMachine = '') {
+    const job = normalizeJob(raw);
+    const codes = [...new Set(job.parts.map(part => part.machine).filter(Boolean))];
+    const machine = job.workMachine || fallbackMachine || codes[0] || '';
+    const rate = normalizeMachineRate(rates?.[safeKey(machine)] || rates?.[machine] || {}, machine);
+    // Rejected components are not valued as good output. Do not substitute a
+    // guessed quote or allocate one reported duration across several machines.
+    const value = job.parts.length && job.parts.every(part => part.sideRate > 0)
+      ? job.good * job.parts.reduce((sum, part) => sum + part.sideRate, 0) : null;
+    const machineCost = codes.length === 1 && codes[0] === machine &&
+      job.activeMinutes > 0 && rate.minPerMinute > 0 && rate.maxPerMinute >= rate.minPerMinute
+      ? (job.runMinutes + job.setupMinutes) * rate.maxPerMinute : null;
+    const rounded = v => Math.round((v + Number.EPSILON) * 100) / 100;
+    const balance = value == null || machineCost == null ? null : rounded(value - machineCost);
+    return { job: job.name, machine, good: job.good, rejected: job.rejected, minutes: job.activeMinutes,
+      value: value == null ? null : rounded(value), machineCost: machineCost == null ? null : rounded(machineCost),
+      balance, percent: balance == null || !value ? null : balance / value * 100 };
+  }
+
+  function shopFloorSummary(rawBatches) {
+    const groups = new Map(MACHINES.map(machine => [machine.code, []]));
+    for (const raw of objectValues(rawBatches || {})) {
+      const batch = normalizeProductionBatch(raw);
+      if (!batch.active || batch.dispatchReady || !batch.batchId) continue;
+      const operation = activeBatchOperation(batch);
+      if (!operation || !groups.has(operation.machine)) continue;
+      const status = batch.hold ? 'ON HOLD' : operation.state === 'RUNNING' ? 'RUNNING' : 'PENDING';
+      groups.get(operation.machine).push({ id: batch.batchId, job: batch.jobName, side: operation.number,
+        status, remaining: Math.max(0, batch.targetQty - operation.completedQty) });
+    }
+    return [...groups].map(([machine, batches]) => ({ machine, batches: batches.sort((a, b) =>
+      Number(b.status === 'RUNNING') - Number(a.status === 'RUNNING') || a.id.localeCompare(b.id)) }));
   }
 
   function parseVoiceCommand(transcript) {
@@ -806,6 +982,105 @@
     });
   }
 
+  const safeSegment = v => typeof v === 'string' && /^[^.#$\[\]/\x00-\x1f\x7f]{1,180}$/.test(v);
+  const dateKey = date => typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) && validIsoDate(date);
+  class ReportError extends Error {}
+  const need = (condition, message) => { if (!condition) throw new ReportError(message); };
+  const reportRead = async (root, path) => (await root.child(path).get()).val();
+
+  function reportDeadline(date, shift) {
+    // Business calendar: India. A ends the selected day; B ends the following morning.
+    const start = Date.parse(date + 'T00:00:00+05:30');
+    return start + (shift === 'A' ? 18 : 30) * 3600000;
+  }
+
+  async function prepareReport(root, uid, date, request) {
+    need(request.ownerUid === uid && request.date === date, 'Report account or date does not match.');
+    const profile = await reportRead(root, `users/${uid}`);
+    need(profile?.active === true && profile.role === 'operator' && profile.operatorCode &&
+      request.operatorCode === profile.operatorCode && request.shift === profile.shift,
+    'Operator approval, code, or shift changed. Sign in again or contact Admin.');
+    const checked = validateDailyReport({ ...request, dailySalary: profile.dailySalary || 0 });
+    need(checked.ok, checked.errors.join(' '));
+    const batches = new Map();
+    const quantities = new Map();
+    for (const job of checked.value.jobs) {
+      const label = `Job ${job.number}`;
+      need(safeSegment(job.batchId), `${label}: select an assigned production batch.`);
+      if (!batches.has(job.batchId)) {
+        const raw = await reportRead(root, `productionBatches/${job.batchId}`);
+        need(raw?.batchId === job.batchId && raw.assignedOperatorUid === uid && raw.active !== false,
+          `${label}: batch is not assigned to this operator.`);
+        batches.set(job.batchId, normalizeProductionBatch(raw));
+      }
+      const batch = batches.get(job.batchId);
+      need(batch.targetQty > 0, `${label}: Admin must set a PO quantity.`);
+      job.companyId = batch.companyId; job.companyName = batch.companyName;
+      job.jobMasterId = batch.jobMasterId; job.name = batch.jobName; job.partNo = batch.partNo;
+      job.drawingNo = batch.drawingNo; job.drawingRevision = batch.drawingRevision;
+      for (const part of job.parts) {
+        const op = batch.operations.find(item => item.number === part.number);
+        need(op && part.machine === op.machine && part.side === `SIDE-${op.number}`,
+          `${label}: Part ${part.number} does not match the assigned side or machine.`);
+        need(part.partNo.toUpperCase() === batch.partNo, `${label}: Part ${part.number} does not match the batch.`);
+        part.partNo = batch.partNo;
+        part.sideRate = op.customerRate;
+        part.estimatedCycleMinutes = op.cycleMinutes;
+        for (const field of ['machineRateMin','machineRateMax','estimatedCostMin','estimatedCostMax','rateStatus','rateCalculatedBy','cycleVarianceMinutes','cycleVariancePercent','cycleStatus']) delete part[field];
+        if (part.screenCapture) {
+          const capture = part.screenCapture;
+          need(safeSegment(capture.captureId), `${label}: invalid screen confirmation.`);
+          const result = await reportRead(root, `screenOcrRequests/${uid}/${capture.captureId}`);
+          need(result?.ownerUid === uid && result.reportDate === date && result.jobNumber === job.number &&
+            result.partNumber === part.number && ['COMPLETE','NEEDS_REVIEW'].includes(result.status) &&
+            result.storagePath === capture.storagePath &&
+            result.storagePath?.startsWith(`cncManager/jobScreens/${uid}/`), `${label}: screen OCR has not been verified.`);
+          part.screenCapture = { captureId: capture.captureId, storagePath: result.storagePath, status: result.status, confirmed: true };
+        }
+        const side = `${job.batchId}/${op.number}`;
+        const quantity = (quantities.get(side) || 0) + job.actual;
+        need(quantity <= batch.targetQty, `${label}: reported quantity exceeds the batch PO limit on Side ${op.number}.`);
+        quantities.set(side, quantity);
+      }
+      for (const usage of job.insertUsages) {
+        need(safeSegment(usage.issueId), `${label}: invalid insert link.`);
+        const issue = await reportRead(root, `operatorData/${uid}/issues/${usage.issueId}`);
+        need(typeof issue?.sku === 'string' && issue.sku.toUpperCase() === usage.sku,
+          `${label}: selected insert is not linked to this operator.`);
+        Object.assign(usage, normalizeInsertUsage({ ...issue, issueId: usage.issueId, slot: usage.slot }));
+      }
+    }
+    return { ...checked.value, ownerUid: uid, operatorName: text(profile.displayName,120),
+      requestId: request.requestId, submittedAt: request.requestedAt, submittedLate: request.requestedAt > reportDeadline(date, profile.shift) };
+  }
+
+  async function submitReportReview(root, {uid, date, requestId, reviewer, action, reason, timestamp}) {
+    need(safeSegment(uid) && dateKey(date) && safeSegment(requestId) && safeSegment(reviewer), 'Invalid report selection.');
+    need(action === 'approve' || action === 'return', 'Select Approve or Return.');
+    const ticket = `reportRequests/${uid}/${date}`;
+    const request = await reportRead(root, ticket);
+    need(request?.requestId === requestId && request.status === 'PENDING',
+      'This report has changed or was already reviewed. Open the latest request.');
+    const updates = {
+      [`${ticket}/reviewedBy`]: reviewer, [`${ticket}/reviewedRequestId`]: requestId,
+      [`${ticket}/processedAt`]: timestamp
+    };
+    if (action === 'return') {
+      reason = text(reason, 300);
+      need(reason, 'Enter the correction the operator needs to make.');
+      updates[`${ticket}/status`] = 'REJECTED';
+      updates[`${ticket}/error`] = reason;
+    } else {
+      const report = await prepareReport(root, uid, date, request);
+      const {dailySalary, ...view} = report;
+      updates[`operatorData/${uid}/reports/${date}`] = { ...report, processedAt: timestamp, reviewedBy: reviewer };
+      updates[`operatorReportViews/${uid}/${date}`] = { ...view, processedAt: timestamp };
+      updates[`${ticket}/status`] = 'PROCESSED';
+      updates[`${ticket}/submittedLate`] = report.submittedLate;
+    }
+    await root.update(updates);
+  }
+
   function csvCell(value) {
     const string = String(value == null ? '' : value);
     const protectedValue = /^[=+\-@]/.test(string) ? `'${string}` : string;
@@ -815,11 +1090,11 @@
   return Object.freeze({
     VERSION, ISSUE_MODES, RETURN_ACTIONS, EXCEPTION_CODES, ROUTES, JOB_STATUSES, PART_SIDES, MACHINES, DEFAULT_MACHINE_RATES, OPERATION_STATES, MAX_OPERATOR_MACHINES,
     asArray, objectValues, text, number, whole, nowIso, today, validIsoDate, newId, safeKey,
-    escapeHtml, money, normalizeMachineRate, machineRateFor, validateMachineRates, partRateAnalysis, cyclePerformance, jobPlanningEstimate, normalizeOperation, normalizeProductionBatch, productionBatchStatus, activeBatchOperation, operatorMachineLoad, validateOperatorMachineAssignment, validateOperatorConcurrentStart, transitionProductionBatch, drawingSuggestions, normalizeInsert, validateInsert, ledgerDeltaAt, availableStock, validMonthKey, monthKey, monthKeysEnding, normalizeCompanyProfile, normalizeMonthlyTurnover, issueBusinessDate, consumedIssueQuantity, dashboardBusinessMetrics, monthlyBusinessPerformance,
+    escapeHtml, money, normalizeMachineRate, machineRateFor, validateMachineRates, partRateAnalysis, cyclePerformance, jobPlanningEstimate, normalizeOperation, normalizeProductionBatch, operatorBatchView, batchAssignmentUpdates, productionBatchStatus, activeBatchOperation, operatorMachineLoad, validateOperatorMachineAssignment, validateOperatorConcurrentStart, transitionProductionBatch, drawingSuggestions, normalizeInsert, validateInsert, ledgerDeltaAt, availableStock, validMonthKey, monthKey, monthKeysEnding, normalizeCompanyProfile, normalizeMonthlyTurnover, issueBusinessDate, consumedIssueQuantity, dashboardBusinessMetrics, monthlyBusinessPerformance,
     normalizeIssueRequest, validateIssueRequest, normalizeReturnRequest,
     validateReturnRequest, lifeMetrics, parse12HourTime, format12HourTime, routeLabel,
     sideFields, jobProcessStatus, jobSideSummary, normalizePart, normalizeInsertUsage,
     normalizeJob, jobMachineCycle, jobPartSummary, jobRateAnalysis, workTimeline, validateDailyReport,
-    reportTotals, parseVoiceCommand, edgePerformanceRecords, edgePerformanceSummary, csvCell
+    reportTotals, jobPerformance, operatorReportPeriod, operatorReportSummary, dailyJobBalance, shopFloorSummary, parseVoiceCommand, edgePerformanceRecords, edgePerformanceSummary, csvCell, ReportError, safeSegment, dateKey, reportDeadline, prepareReport, submitReportReview
   });
 });

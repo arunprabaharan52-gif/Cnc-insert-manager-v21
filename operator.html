@@ -13,15 +13,15 @@
   <script defer src="https://www.gstatic.com/firebasejs/12.18.0/firebase-database-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/12.18.0/firebase-storage-compat.js"></script>
   <script defer src="./firebase-config.js?v=37.2"></script>
-  <script defer src="./v31-core.js?v=37.2"></script>
+  <script defer src="./v31-core.js?v=37.4-spark.1"></script>
   <script defer src="./access-control.js?v=37.2"></script>
-  <script defer src="./operator-app.js?v=37.2"></script>
+  <script defer src="./operator-app.js?v=37.4-spark.1"></script>
 </head>
 <body class="cnc-auth-pending">
 <div id="appLoading" class="loading-bar" aria-hidden="true"></div>
 <header class="app-header">
   <div class="header-row">
-    <div class="brand"><h1>CNC Operator <span class="version">V37.2</span></h1><p>Assigned PO · up to 2 machines · 12-hour In/Out · cycle improvement</p></div>
+    <div class="brand"><h1>CNC Operator <span class="version">V37.4</span></h1><p>Assigned PO · up to 2 machines · 12-hour In/Out · cycle improvement</p></div>
     <div class="userbox"><strong id="operatorIdentity">Operator</strong><br><span id="operatorCodeLabel"></span><br><button id="accountReset">Reset password</button> <button id="logoutBtn">Logout</button></div>
   </div>
   <nav class="tabs" aria-label="Operator sections">
@@ -104,15 +104,32 @@
       <div id="jobEditors"></div>
       <div class="field section-space"><label for="reportNote">Shift note</label><textarea id="reportNote" maxlength="500"></textarea></div>
       <div id="reportTotals" class="summary-strip"></div>
-      <div id="reportStatus" class="notice">One operator can save only one report for a date. Saving again updates the same report.</div>
-      <div class="actions"><button class="good" type="submit">Save daily report</button></div>
+      <div id="reportStatus" class="notice" role="status">One operator can save only one report for a date. Saving again updates the same report.</div>
+      <div class="actions"><button class="good" type="submit">Submit for Admin approval</button></div>
+      <div id="savedReportSummary" class="notice ok" style="white-space:pre-line" hidden></div>
     </form>
   </section>
 
   <section id="history" class="page">
     <div class="page-title"><h2>My History</h2></div>
     <div class="card"><h3>Issue / return history</h3><div class="table-wrap"><table class="mobile-cards"><thead><tr><th>Date</th><th>Machine</th><th>SKU</th><th>Qty</th><th>Status / Action</th><th>Life</th></tr></thead><tbody id="issueHistoryRows"></tbody></table></div></div>
-    <div class="card"><h3>Daily reports</h3><div class="table-wrap"><table class="mobile-cards"><thead><tr><th>Date</th><th>Machine</th><th>Jobs / Status</th><th>Presence / Break / Net</th><th>Good / Rejected</th><th></th></tr></thead><tbody id="myReportRows"></tbody></table></div></div>
+    <div class="card">
+      <h3>My Daily Reports · எனது ரிப்போர்ட்கள்</h3>
+      <div class="form-grid two">
+        <label class="field" for="myReportPeriod">Report period
+          <select id="myReportPeriod">
+            <option value="thisWeek">இந்த வாரம் · Monday to today</option>
+            <option value="lastSeven">கடந்த 7 நாட்கள் · Last 7 days</option>
+            <option value="thisMonth">இந்த மாதம் · This month</option>
+            <option value="twoMonths">இரண்டு மாதங்கள் · This month and last month</option>
+          </select>
+        </label>
+      </div>
+      <p class="muted" id="myReportDateRange"></p>
+      <div class="summary-strip" id="myReportTotals" aria-live="polite"></div>
+      <p class="muted" id="myReportTargetNote" hidden></p>
+      <div class="table-wrap"><table class="mobile-cards"><thead><tr><th>Date / Shift</th><th>Machine</th><th>Jobs / Status</th><th>Presence / Break / Net</th><th>Good / Rejected</th><th>Target / Actual</th><th>Action</th></tr></thead><tbody id="myReportRows"></tbody></table></div>
+    </div>
   </section>
 
   <section id="notices" class="page">

@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const C = globalThis.CNCV37;
-  const state = { db: null, storage: null, user: null, profile: null, inserts: {}, inventory: {}, machineState: {}, issues: {}, reports: {}, reportRequests: {}, issueRequests: {}, returnRequests: {}, ocrRequests: {}, notices: {}, batches: {}, batchRequests: {}, assignmentsLoaded: false, speechRecognition: null };
+  const state = { db: null, storage: null, user: null, profile: null, inserts: {}, inventory: {}, machineState: {}, issues: {}, reports: {}, reportRequests: {}, issueRequests: {}, returnRequests: {}, ocrRequests: {}, notices: {}, batches: {}, batchRequests: {}, assignmentsLoaded: false, speechRecognition: null, reportDirty: false, reportSaving: false };
   const $ = id => document.getElementById(id);
   const values = value => C.objectValues(value);
   const setStatus = (element, message, kind = '') => { element.textContent = message; element.className = `notice${kind ? ` ${kind}` : ''}`; };
@@ -62,6 +62,7 @@
 
   function applyBatchToDaily(jobNumber) {
     const batchId = $(`job${jobNumber}Batch`).value; const batch = C.normalizeProductionBatch(state.batches[batchId]); if (!batch.batchId) return;
+    state.reportDirty = true;
     $(`job${jobNumber}Name`).value = batch.jobName; const operations = batch.operations;
     for (let part = 1; part <= 4; part += 1) {
       const operation = operations[part - 1]; const enabled = Boolean(operation); $(`job${jobNumber}Part${part}Enabled`).checked = enabled || part === 1;
@@ -226,10 +227,20 @@
 
   function createJobEditors() {
     const routes = C.ROUTES.map(route => `<option value="${route}">${C.escapeHtml(C.routeLabel(route))}</option>`).join('');
-    const clock = (index, kind, label) => `<div class="field"><label class="required" for="job${index}${kind}Time">${label}</label><div class="time-pair"><input id="job${index}${kind}Time" inputmode="numeric" maxlength="5" pattern="(0[1-9]|1[0-2]):[0-5][0-9]" placeholder="08:30"><select id="job${index}${kind}Period" aria-label="${label} AM or PM"><option>AM</option><option>PM</option></select></div></div>`;
+    const clock = (index, kind, label) => `<div class="field"><label class="required" for="job${index}${kind}Time">${label}</label><div class="time-pair"><input id="job${index}${kind}Time" inputmode="text" maxlength="5" pattern="(0?[1-9]|1[0-2])([.:][0-5][0-9])?" title="Examples: 11, 1.30, or 08:30. Select AM or PM." placeholder="1.30 or 01:30"><select id="job${index}${kind}Period" aria-label="${label} AM or PM"><option>AM</option><option>PM</option></select></div></div>`;
     const sides = index => `<div class="side-process-grid">${[1, 2, 3, 4].map(side => `<div class="side-process"><strong>Side ${side}</strong><select id="job${index}Side${side}Route" aria-label="Job ${index} Side ${side} route">${routes}</select><label class="check-label"><input id="job${index}Side${side}Complete" type="checkbox"> Route complete</label></div>`).join('')}</div>`;
     $('jobEditors').innerHTML = [1, 2, 3].map(index => `<div class="job-editor" id="job${index}Card"><div class="job-heading"><h4>Job ${index}</h4><span id="job${index}Status" class="status warn">WORK RUNNING</span></div><div class="form-grid three">
       <div class="field"><label class="required" for="job${index}Batch">Assigned production batch</label><select id="job${index}Batch" class="job-batch-select" data-job="${index}"><option value="">Select assigned production batch</option></select></div><div class="field"><label for="job${index}Name">Job / Component</label><input id="job${index}Name" maxlength="120" readonly></div><div class="field"><label class="required" for="job${index}WorkMachine">இந்த Job-ல் இன்று இயக்கிய machine</label><select id="job${index}WorkMachine">${machineOptions()}</select></div>${clock(index, 'In', 'Job In — 12 hour')}${clock(index, 'Out', 'Job Out — 12 hour')}
+      <div class="field"><label for="job${index}BreakMinutes">Break minutes (only if taken)</label><input id="job${index}BreakMinutes" type="number" min="0" step="1" value="0"></div>
+      <div class="field"><label for="job${index}SetupMinutes">Setup minutes (only if performed)</label><input id="job${index}SetupMinutes" type="number" min="0" step="1" value="0"></div>
+      <div class="field"><label for="job${index}ScrapMinutes">Scrap handling minutes (optional)</label><input id="job${index}ScrapMinutes" type="number" min="0" step="1" value="0"></div>
+      <div class="field"><label for="job${index}ScrapReason">Reason if scrap took over 10 min</label><input id="job${index}ScrapReason" maxlength="200"></div>
+      <div class="field"><label for="job${index}DowntimeMinutes">Machine stop minutes</label><input id="job${index}DowntimeMinutes" type="number" min="0" step="1" value="0"></div>
+      <div class="field"><label for="job${index}DowntimeReason">Machine stop காரணம்</label><input id="job${index}DowntimeReason" maxlength="200" placeholder="Fixture / Material / Breakdown / QC"></div>
+      <div class="field"><label for="job${index}PerformanceReason">90% அல்லது கீழ்: காரணம்</label><input id="job${index}PerformanceReason" maxlength="200" placeholder="Stop காரணம் இருந்தால் அதையே பயன்படுத்தலாம்"></div>
+      <div class="field"><label for="job${index}CorrectiveAction">அடுத்த நடவடிக்கை</label><input id="job${index}CorrectiveAction" maxlength="200" placeholder="என்ன மாற்ற வேண்டும்?"></div>
+      <div class="field"><label for="job${index}ActionOwner">யார் செய்வார்? (தெரிந்தால்)</label><input id="job${index}ActionOwner" maxlength="100"></div>
+      <div class="field"><label for="job${index}ActionDueDate">முடிக்க வேண்டிய தேதி (தெரிந்தால்)</label><input id="job${index}ActionDueDate" type="date"></div>
       <div class="field"><label for="job${index}Actual">Actual finished parts</label><input id="job${index}Actual" type="number" min="0" step="1"></div><div class="field"><label for="job${index}Good">Good parts</label><input id="job${index}Good" type="number" min="0" step="1"></div><div class="field"><label for="job${index}Reject">Rejected parts</label><input id="job${index}Reject" type="number" min="0" step="1"></div><div class="field"><label for="job${index}Coolant">Coolant count</label><input id="job${index}Coolant" type="number" min="0" step="1" value="0"></div><div class="field"><label for="job${index}Oil">Oil count</label><input id="job${index}Oil" type="number" min="0" step="1" value="0"></div>
     </div><h5>Part / Side machine operations & cycle comparison</h5><div class="part-operation-list">${[1, 2, 3, 4].map(part => partEditor(index, part)).join('')}</div><div id="job${index}RateSummary" class="summary-strip job-rate-summary hidden"></div>${insertEditor(index)}<p class="muted process-help">தேவையான Side route-கள் அனைத்தும் முடிந்ததும் மட்டும் complete குறிக்கவும்.</p>${sides(index)}</div>`).join('');
     $('jobEditors').querySelectorAll('input:not(.screen-file),select').forEach(input => input.addEventListener('input', updateReportTotals));
@@ -270,7 +281,7 @@
     return [1, 2, 3].map(index => {
       const parts = [1, 2, 3, 4].filter(part => part === 1 || $(`job${index}Part${part}Enabled`).checked).map(part => ({ number: part, partNo: $(`job${index}Part${part}No`).value, machine: $(`job${index}Part${part}Machine`).value, side: $(`job${index}Part${part}Side`).value, cycleMinutes: $(`job${index}Part${part}Cycle`).value, estimatedCycleMinutes: $(`job${index}Part${part}Cycle`).dataset.estimatedCycle, rpm: $(`job${index}Part${part}Rpm`).value, sideRate: $(`job${index}Part${part}Rate`).value, programNo: $(`job${index}Part${part}Program`).value, screenCapture: partScreenCapture(index, part) }));
       const insertUsed = $(`job${index}InsertUsed`).value === 'true'; const insertUsages = insertUsed ? [1, 2, 3, 4, 5, 6].map(slot => { const issueId = $(`job${index}Insert${slot}Issue`).value; const issue = state.issues[issueId] || {}; return { slot, issueId, sku: issue.sku || '' }; }).filter(row => row.issueId) : [];
-      const batchId = $(`job${index}Batch`).value; const batch = state.batches[batchId] || {}; const job = { number: index, batchId, companyId: batch.companyId || '', companyName: batch.companyName || '', jobMasterId: batch.jobMasterId || '', name: $(`job${index}Name`).value, partNo: parts[0]?.partNo || '', workMachine: $(`job${index}WorkMachine`).value, inTime: $(`job${index}InTime`).value, inPeriod: $(`job${index}InPeriod`).value, outTime: $(`job${index}OutTime`).value, outPeriod: $(`job${index}OutPeriod`).value, cycleMinutes: parts[0]?.cycleMinutes || 0, actual: $(`job${index}Actual`).value, good: $(`job${index}Good`).value, rejected: $(`job${index}Reject`).value, coolantCount: $(`job${index}Coolant`).value, oilCount: $(`job${index}Oil`).value, parts, insertUsed, insertUsages };
+      const batchId = $(`job${index}Batch`).value; const batch = state.batches[batchId] || {}; const job = { number: index, batchId, companyId: batch.companyId || '', companyName: batch.companyName || '', jobMasterId: batch.jobMasterId || '', name: $(`job${index}Name`).value, partNo: parts[0]?.partNo || '', workMachine: $(`job${index}WorkMachine`).value, inTime: $(`job${index}InTime`).value, inPeriod: $(`job${index}InPeriod`).value, outTime: $(`job${index}OutTime`).value, outPeriod: $(`job${index}OutPeriod`).value, recordedBreakMinutes: $(`job${index}BreakMinutes`).value, setupMinutes: $(`job${index}SetupMinutes`).value, scrapMinutes: $(`job${index}ScrapMinutes`).value, scrapReason: $(`job${index}ScrapReason`).value, exceptionNotesV1: true, downtimeMinutes: $(`job${index}DowntimeMinutes`).value, downtimeReason: $(`job${index}DowntimeReason`).value, performanceReason: $(`job${index}PerformanceReason`).value, correctiveAction: $(`job${index}CorrectiveAction`).value, actionOwner: $(`job${index}ActionOwner`).value, actionDueDate: $(`job${index}ActionDueDate`).value, cycleMinutes: parts[0]?.cycleMinutes || 0, actual: $(`job${index}Actual`).value, good: $(`job${index}Good`).value, rejected: $(`job${index}Reject`).value, coolantCount: $(`job${index}Coolant`).value, oilCount: $(`job${index}Oil`).value, parts, insertUsed, insertUsages };
       [1, 2, 3, 4].forEach(side => { job[`side${side}Route`] = $(`job${index}Side${side}Route`).value; job[`side${side}Complete`] = $(`job${index}Side${side}Complete`).checked; }); return job;
     }).filter(job => [job.name, job.inTime, job.outTime, job.actual, job.parts[0]?.partNo].some(value => String(value || '').trim()));
   }
@@ -282,7 +293,7 @@
 
   function updateReportTotals() {
     const jobs = collectJobs(); const totals = C.reportTotals({ jobs, machine: $('reportMachine')?.value }); const percent = totals.target > 0 ? totals.actual / totals.target * 100 : 0; const cycleAlerts = jobs.flatMap(job => job.parts || []).filter(part => C.cyclePerformance(part.estimatedCycleMinutes, part.cycleMinutes).improvementRequired).length;
-    const reportMachines = [...new Set(jobs.map(job => job.workMachine).filter(Boolean))]; $('reportTotals').innerHTML = `<span>Machines: <b>${C.escapeHtml(reportMachines.join(' + ') || '—')} (${reportMachines.length}/${C.MAX_OPERATOR_MACHINES})</b></span><span>Presence: <b>${durationLabel(totals.presenceMinutes)}</b></span><span>Actual break: <b>${durationLabel(totals.breakMinutes)}</b></span><span>Operator net active: <b>${durationLabel(totals.netActiveMinutes)}</b></span><span>Machine run total: <b>${durationLabel(totals.machineActiveMinutes)}</b></span><span>Part operations: <b>${totals.partOperations}</b></span><span>Linked inserts: <b>${totals.linkedInserts}</b></span><span>Target output: <b>${totals.target.toFixed(1)}</b></span><span>Actual: <b>${totals.actual}</b></span><span>Good / Reject: <b>${totals.good} / ${totals.rejected}</b></span><span>Performance: <b>${percent.toFixed(1)}%</b></span><span>Cycle improvement alerts: <b class="${cycleAlerts ? 'badtxt' : ''}">${cycleAlerts}</b></span>`;
+    const reportMachines = [...new Set(jobs.map(job => job.workMachine).filter(Boolean))]; $('reportTotals').innerHTML = `<span>Machines: <b>${C.escapeHtml(reportMachines.join(' + ') || '—')} (${reportMachines.length}/${C.MAX_OPERATOR_MACHINES})</b></span><span>Presence: <b>${durationLabel(totals.presenceMinutes)}</b></span><span>Gap between jobs: <b>${durationLabel(totals.breakMinutes)}</b></span><span>Operator net active: <b>${durationLabel(totals.netActiveMinutes)}</b></span><span>Machine cutting total: <b>${durationLabel(totals.machineCuttingMinutes)}</b></span><span>Part operations: <b>${totals.partOperations}</b></span><span>Linked inserts: <b>${totals.linkedInserts}</b></span><span>Target output: <b>${totals.target.toFixed(1)}</b></span><span>Actual: <b>${totals.actual}</b></span><span>Good / Reject: <b>${totals.good} / ${totals.rejected}</b></span><span>Performance: <b>${percent.toFixed(1)}%</b></span><span>Cycle improvement alerts: <b class="${cycleAlerts ? 'badtxt' : ''}">${cycleAlerts}</b></span>`;
     for (let index = 1; index <= 3; index += 1) {
       const job = jobs.find(row => row.number === index) || {}; const element = $(`job${index}Status`); const status = C.jobProcessStatus(job);
       if (job.batchId && [...$(`job${index}Batch`).options].some(option => option.value === job.batchId)) $(`job${index}Batch`).value = job.batchId;
@@ -301,9 +312,10 @@
 
   function clearReportJobs() {
     for (let index = 1; index <= 3; index += 1) {
-      ['Name', 'WorkMachine', 'InTime', 'OutTime', 'Actual', 'Good', 'Reject'].forEach(field => { $(`job${index}${field}`).value = ''; });
+      const batch = $(`job${index}Batch`); batch.value = ''; batch.dataset.selectedBatch = '';
+      ['Name', 'WorkMachine', 'InTime', 'OutTime', 'Actual', 'Good', 'Reject', 'ScrapReason', 'DowntimeReason', 'PerformanceReason', 'CorrectiveAction', 'ActionOwner', 'ActionDueDate'].forEach(field => { $(`job${index}${field}`).value = ''; });
       ['InPeriod', 'OutPeriod'].forEach(field => { $(`job${index}${field}`).value = 'AM'; });
-      ['Coolant', 'Oil'].forEach(field => { $(`job${index}${field}`).value = '0'; });
+      ['Coolant', 'Oil', 'BreakMinutes', 'SetupMinutes', 'ScrapMinutes', 'DowntimeMinutes'].forEach(field => { $(`job${index}${field}`).value = '0'; });
       for (let part = 1; part <= 4; part += 1) {
         $(`job${index}Part${part}Enabled`).checked = part === 1; $(`job${index}Part${part}No`).value = ''; $(`job${index}Part${part}Machine`).value = ''; $(`job${index}Part${part}Side`).value = `SIDE-${part}`; $(`job${index}Part${part}Cycle`).value = ''; $(`job${index}Part${part}Cycle`).dataset.estimatedCycle = ''; $(`job${index}Part${part}Rpm`).value = ''; $(`job${index}Part${part}Rate`).value = '0'; $(`job${index}Part${part}Program`).value = ''; $(`job${index}Part${part}OcrConfirmed`).checked = false;
         const ocr = $(`job${index}Part${part}OcrStatus`); ocr.dataset.captureId = ''; ocr.dataset.storagePath = ''; ocr.dataset.status = ''; ocr.dataset.cycleMinutes = ''; ocr.dataset.rpm = ''; ocr.dataset.appliedAt = ''; ocr.dataset.requestedAt = ''; setStatus(ocr, 'Photo optional. எடுத்தால் OCR முடிந்ததும் values சரிபார்க்கவும்.', ''); $(`job${index}Part${part}Preview`).innerHTML = '';
@@ -316,8 +328,11 @@
   }
 
   function loadReport(date) {
-    const report = state.reports[date]; clearReportJobs();
-    if (!report) { setStatus($('reportStatus'), 'No report yet for this date. Saving creates the single daily record.', ''); return; }
+    state.reportDirty = false;
+    const request = state.reportRequests[date];
+    const report = ['REJECTED', 'FAILED'].includes(request?.status) ? request : state.reports[date];
+    clearReportJobs();
+    if (!report) { setStatus($('reportStatus'), 'No report yet for this date. Submit it for Admin approval.', ''); return; }
     $('reportMachine').value = report.machine || ''; $('reportShift').value = report.shift || state.profile.shift || 'A'; $('reportNote').value = report.note || '';
     C.asArray(report.jobs).slice(0, 3).forEach((raw, offset) => {
       const job = C.normalizeJob(raw, offset); const index = [1, 2, 3].includes(job.number) ? job.number : offset + 1;
@@ -327,27 +342,55 @@
       $(`job${index}InTime`).value = job.inTime || ''; $(`job${index}InPeriod`).value = job.inPeriod || 'AM';
       $(`job${index}OutTime`).value = job.outTime || ''; $(`job${index}OutPeriod`).value = job.outPeriod || 'AM';
       $(`job${index}Actual`).value = job.actual || ''; $(`job${index}Good`).value = job.good || ''; $(`job${index}Reject`).value = job.rejected || '';
+      $(`job${index}BreakMinutes`).value = job.recordedBreakMinutes;
+      $(`job${index}SetupMinutes`).value = job.setupMinutes;
+      $(`job${index}ScrapMinutes`).value = job.scrapMinutes;
+      $(`job${index}ScrapReason`).value = job.scrapReason;
+      $(`job${index}DowntimeMinutes`).value = job.downtimeMinutes;
+      $(`job${index}DowntimeReason`).value = job.downtimeReason;
+      $(`job${index}PerformanceReason`).value = job.performanceReason;
+      $(`job${index}CorrectiveAction`).value = job.correctiveAction;
+      $(`job${index}ActionOwner`).value = job.actionOwner;
+      $(`job${index}ActionDueDate`).value = job.actionDueDate;
       $(`job${index}Coolant`).value = job.coolantCount || '0'; $(`job${index}Oil`).value = job.oilCount || '0';
       job.parts.slice(0, 4).forEach((part, partOffset) => { const partIndex = [1, 2, 3, 4].includes(part.number) ? part.number : partOffset + 1; $(`job${index}Part${partIndex}Enabled`).checked = true; $(`job${index}Part${partIndex}No`).value = part.partNo || ''; $(`job${index}Part${partIndex}Machine`).value = part.machine || ''; $(`job${index}Part${partIndex}Side`).value = part.side || `SIDE-${partIndex}`; $(`job${index}Part${partIndex}Cycle`).value = part.cycleMinutes || ''; $(`job${index}Part${partIndex}Cycle`).dataset.estimatedCycle = part.estimatedCycleMinutes || ''; $(`job${index}Part${partIndex}Rpm`).value = part.rpm || ''; $(`job${index}Part${partIndex}Rate`).value = part.sideRate || '0'; $(`job${index}Part${partIndex}Program`).value = part.programNo || ''; if (part.screenCapture) { const ocr = $(`job${index}Part${partIndex}OcrStatus`); ocr.dataset.captureId = part.screenCapture.captureId || ''; ocr.dataset.storagePath = part.screenCapture.storagePath || ''; ocr.dataset.status = part.screenCapture.status || ''; ocr.dataset.cycleMinutes = part.screenCapture.extractedCycleMinutes || ''; ocr.dataset.rpm = part.screenCapture.extractedRpm || ''; ocr.dataset.appliedAt = String(part.screenCapture.processedAt || 'saved'); $(`job${index}Part${partIndex}OcrConfirmed`).checked = part.screenCapture.confirmed === true; setStatus(ocr, `Saved screen OCR: ${part.screenCapture.status}. Values were confirmed.`, 'ok'); showStoredScreen(index, partIndex, part.screenCapture.storagePath); } });
       $(`job${index}InsertUsed`).value = String(job.insertUsed === true); job.insertUsages.slice(0, 6).forEach((usage, usageIndex) => { const select = $(`job${index}Insert${usageIndex + 1}Issue`); select.dataset.selectedIssue = usage.issueId; });
       [1, 2, 3, 4].forEach(side => { $(`job${index}Side${side}Route`).value = job[`side${side}Route`] || 'NONE'; $(`job${index}Side${side}Complete`).checked = job[`side${side}Complete`] === true; });
     });
-    refreshJobInsertOptions(); refreshJobBatchOptions(); updateJobControls(); updateReportTotals(); setStatus($('reportStatus'), `Existing ${date} report loaded. Saving will update this record, not create a duplicate.`, 'warn');
+    refreshJobInsertOptions(); refreshJobBatchOptions(); updateJobControls(); updateReportTotals(); setStatus($('reportStatus'), `${date} report loaded. Submit your changes for Admin approval.`, 'warn');
   }
 
   async function saveReport(event) {
     event.preventDefault();
+    if (state.reportSaving) return;
+    const selectedDate = $('reportDate').value;
+    const current = state.reportRequests[selectedDate];
+    if (isReportInProgress(current)) { renderReportStatus(); return; }
     const checked = C.validateDailyReport({ date: $('reportDate').value, operatorCode: state.profile.operatorCode, machine: $('reportMachine').value, shift: $('reportShift').value, jobs: collectJobs(), dailySalary: state.profile.dailySalary || 0, note: $('reportNote').value });
     if (!checked.ok) return setStatus($('reportStatus'), checked.errors.join(' '), 'error');
     if (checked.value.jobs.some(job => !job.batchId || !state.batches[job.batchId])) return setStatus($('reportStatus'), 'ஒவ்வொரு Job-க்கும் உங்களுக்கு ஒதுக்கப்பட்ட production batch தேர்வு செய்ய வேண்டும்.', 'error');
     const record = { ...checked.value, requestId: C.newId('REPORT'), ownerUid: state.user.uid, operatorName: state.profile.displayName || state.user.displayName || '', status: 'PENDING', requestedAt: firebase.database.ServerValue.TIMESTAMP, clientVersion: C.VERSION };
-    const button = $('reportForm').querySelector('button[type=submit]'); button.disabled = true;
-    try { await state.db.ref(`cncManager/reportRequests/${state.user.uid}/${checked.value.date}`).set(record); setStatus($('reportStatus'), `${checked.value.date} report submitted. Backend is verifying Part 1–4, OCR confirmation, insert links, clock gaps and totals.`, 'warn'); }
-    catch (error) { setStatus($('reportStatus'), error.message, 'error'); }
-    finally { button.disabled = false; }
+    const button = $('reportForm').querySelector('button[type=submit]');
+    state.reportSaving = true;
+    button.disabled = true;
+    setStatus($('reportStatus'), 'ரிப்போர்ட் அனுப்பப்படுகிறது…', 'warn');
+    try {
+      await state.db.ref(`cncManager/reportRequests/${state.user.uid}/${checked.value.date}`).set(record);
+      if ($('reportDate').value === selectedDate) {
+        const latest = state.reportRequests[selectedDate];
+        if (latest?.requestId === record.requestId) renderReportStatus();
+        else setStatus($('reportStatus'), 'ரிப்போர்ட் அனுப்பப்பட்டது. Admin சரிபார்ப்பு இன்னும் முடியவில்லை.', 'warn');
+      }
+    } catch (error) {
+      if ($('reportDate').value === selectedDate) setStatus($('reportStatus'), `ரிப்போர்ட் சேவ் ஆகவில்லை: ${error.message}`, 'error');
+    } finally {
+      state.reportSaving = false;
+      button.disabled = isReportInProgress(state.reportRequests[$('reportDate').value]);
+    }
   }
 
   async function captureMachineScreen(job, part, file) {
+    state.reportDirty = true;
     const status = $(`job${job}Part${part}OcrStatus`); const type = String(file.type || '').toLowerCase();
     if (!/^image\/(jpeg|png|webp)$/.test(type) || file.size > 10 * 1024 * 1024) return setStatus(status, 'JPG/PNG/WebP photo மட்டும்; அதிகபட்சம் 10 MB.', 'error');
     const captureId = C.safeKey(C.newId('SCREEN')); const safeName = String(file.name || `screen-${Date.now()}.jpg`).replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 120); const storagePath = `cncManager/jobScreens/${state.user.uid}/${captureId}/${safeName}`; const ref = state.storage.ref(storagePath);
@@ -383,6 +426,7 @@
   }
 
   function applyVoiceCommand() {
+    state.reportDirty = true;
     const parsed = C.parseVoiceCommand($('voiceTranscript').value); if (!parsed.ok) return setStatus($('voiceEntryStatus'), parsed.error, 'error');
     const { jobNumber: job, partNumber: part } = parsed.fields; if (part > 1) $(`job${job}Part${part}Enabled`).checked = true;
     const mappings = [['machine', 'Machine'], ['side', 'Side'], ['cycleMinutes', 'Cycle'], ['rpm', 'Rpm'], ['sideRate', 'Rate'], ['programNo', 'Program'], ['partNo', 'No']]; const changed = [];
@@ -405,16 +449,114 @@
     if (latestIssue && latestIssue.status !== 'PENDING') setStatus($('issueStatus'), `Latest issue: ${latestIssue.status}${latestIssue.error ? ` — ${latestIssue.error}` : ''}`, /APPROVED|DISPENSED|PROCESSED/.test(latestIssue.status) ? 'ok' : /PENDING|AWAITING|PROCESSING/.test(latestIssue.status) ? 'warn' : 'error');
     const latestReturn = values(state.returnRequests).sort((a, b) => C.number(b.requestedAt) - C.number(a.requestedAt))[0];
     if (latestReturn && latestReturn.status !== 'PENDING') setStatus($('returnStatus'), `Latest return: ${latestReturn.status}${latestReturn.error ? ` — ${latestReturn.error}` : ''}`, /APPROVED|CLOSED|INDEXED|PROCESSED/.test(latestReturn.status) ? 'ok' : /AWAITING|PENDING/.test(latestReturn.status) ? 'warn' : 'error');
-    const date = $('reportDate')?.value; const report = date ? state.reportRequests[date] : null;
-    if (report) setStatus($('reportStatus'), `Report ${date}: ${report.status}${report.error ? ` — ${report.error}` : report.submittedLate ? ' — submitted after configured deadline' : ''}`, report.status === 'PROCESSED' ? 'ok' : /PENDING|PROCESSING/.test(report.status) ? 'warn' : 'error');
+    renderReportStatus();
+  }
+
+  function isReportInProgress(request) {
+    return request?.status === 'PENDING' || request?.status === 'PROCESSING';
+  }
+
+  function renderReportStatus() {
+    const date = $('reportDate').value;
+    const request = state.reportRequests[date];
+    $('reportForm').querySelector('button[type=submit]').disabled = state.reportSaving || isReportInProgress(request);
+    if (!request) return;
+    if (isReportInProgress(request)) {
+      setStatus($('reportStatus'), `${date}: ரிப்போர்ட் அனுப்பப்பட்டது. Admin சரிபார்ப்பு நிலுவையில் உள்ளது.`, 'warn');
+    } else if (request.status === 'PROCESSED' && state.reports[date] && (!state.reports[date].requestId || state.reports[date].requestId === request.requestId)) {
+      setStatus($('reportStatus'), `${date}: ரிப்போர்ட் சேவ் ஆனது.${request.submittedLate ? ' நேரக்கெடுவுக்குப் பிறகு அனுப்பப்பட்டது.' : ''}`, 'ok');
+    } else if (request.status === 'PROCESSED') {
+      setStatus($('reportStatus'), `${date}: சரிபார்ப்பு முடிந்தது. சேவ் ஆன ரிப்போர்ட் வர காத்திருக்கிறது.`, 'warn');
+    } else {
+      setStatus($('reportStatus'), `${date}: ${request.status || 'Unknown'}${request.error ? ` · ${request.error}` : ''}`, 'error');
+    }
+  }
+
+  function renderSavedReportSummary() {
+    const date = $('reportDate').value;
+    const report = state.reports[date];
+    const panel = $('savedReportSummary');
+    panel.hidden = !report;
+    if (!report) { panel.textContent = ''; return; }
+    const parts = C.asArray(report.jobs).map((raw, index) => {
+      const job = C.normalizeJob(raw, index);
+      const operations = job.parts.map(part => {
+        const cycle = C.cyclePerformance(part.estimatedCycleMinutes, part.cycleMinutes);
+        const compare = cycle.status === 'NOT RECORDED' ? '—' : `${cycle.variancePercent.toFixed(1)}%`;
+        return `S${part.number} ${part.machine}: ${cycle.estimatedCycleMinutes || '—'} / ${cycle.actualCycleMinutes || '—'} நிமி (${compare})`;
+      }).join(' · ');
+      const inserts = job.insertUsed ? job.insertUsages.map(usage => usage.sku).filter(Boolean).join(', ') || '—' : 'இல்லை';
+      const rating = C.jobPerformance(job, report.machine);
+      const target = rating.target > 0 ? rating.target.toFixed(1) : '—';
+      const performance = rating.percent == null ? '—' : `${rating.percent.toFixed(1)}%`;
+      return `${job.name} | ${job.workMachine || report.machine || '—'} | Actual: ${job.actual} | Good: ${job.good} / Reject: ${job.rejected} | Target: ${target} | Work: ${performance} | Cycle (Target / Actual): ${operations || '—'} | Inserts: ${inserts} | Run: ${job.runMinutes} min · Break: ${job.recordedBreakMinutes} · Setup: ${job.setupMinutes} · Scrap: ${job.scrapMinutes}${job.scrapReason ? ` (${job.scrapReason})` : ''}${job.downtimeMinutes ? ` | Stop ${job.downtimeMinutes} min: ${job.downtimeReason}` : ''}${job.correctiveAction ? ` | Action: ${job.correctiveAction}` : ''}`;
+    });
+    panel.textContent = [`கடைசியாக சேவ் ஆன ரிப்போர்ட் · ${date} · Shift ${report.shift || '—'}`, ...parts].join('\n');
+  }
+
+  function syncReportView() {
+    const date = $('reportDate').value;
+    if (!state.reportDirty && !state.reportSaving) loadReport(date);
+    renderSavedReportSummary();
+    renderReportStatus();
   }
 
   function renderHistory() {
     const issues = values(state.issues).sort((a, b) => C.number(b.issuedAt) - C.number(a.issuedAt));
     $('issueHistoryRows').innerHTML = issues.map(row => { const metrics = row.lifeMetrics || C.lifeMetrics({ ...(row.metrics || {}), quantity: row.quantity, consumedQuantity: row.consumedQuantity, unitValue: row.unitValue }); return `<tr><td data-label="Date">${stamp(row.issuedAt)}</td><td data-label="Machine">${C.escapeHtml(row.machine)}</td><td data-label="SKU"><b>${C.escapeHtml(row.sku)}</b></td><td data-label="Qty">${C.number(row.quantity)}</td><td data-label="Status">${badge(row.status)} ${C.escapeHtml(row.returnAction || '')}</td><td data-label="Life">${metrics.goodPartsPerEdge.toFixed(1)} good/edge · ${metrics.cuttingMinutesPerEdge.toFixed(1)} min/edge</td></tr>`; }).join('') || emptyRow(6, 'No issue history.');
-    const reports = Object.entries(state.reports || {}).map(([key, row]) => ({ _key: key, ...(row || {}) })).sort((a, b) => String(b.date).localeCompare(String(a.date)));
-    $('myReportRows').innerHTML = reports.map(row => { const totals = C.reportTotals(row); const normalized = C.asArray(row.jobs).map((raw, index) => C.normalizeJob(raw, index)); const machines = [...new Set(normalized.map(job => job.workMachine).filter(Boolean))]; const jobs = normalized.map(job => { const parts = job.parts.map(part => { const performance = C.cyclePerformance(part.estimatedCycleMinutes, part.cycleMinutes); return `S${part.number} ${part.machine}: Target ${part.estimatedCycleMinutes || '—'} / Actual ${part.cycleMinutes || '—'} min · ${performance.status}`; }).join(' | '); return `${job.name}: ${parts} · Insert ${job.insertUsed ? job.insertUsages.map(usage => usage.sku).join(', ') : 'NOT USED'} · ${job.status || C.jobProcessStatus(job)}`; }).join(' / '); return `<tr><td data-label="Date">${C.escapeHtml(row.date)}</td><td data-label="Machine">${C.escapeHtml(machines.join(' + ') || row.machine)}</td><td data-label="Jobs / Status" class="wrap">${C.escapeHtml(jobs)}</td><td data-label="Presence / Break / Net">${durationLabel(totals.presenceMinutes)} / ${durationLabel(totals.breakMinutes)} / ${durationLabel(totals.netActiveMinutes)}</td><td data-label="Good / Rejected">${totals.good} / ${totals.rejected}</td><td data-label="Action"><button class="edit-report" data-date="${row.date}">Edit</button></td></tr>`; }).join('') || emptyRow(6, 'No daily reports.');
-    document.querySelectorAll('.edit-report').forEach(button => button.addEventListener('click', () => { $('reportDate').value = button.dataset.date; loadReport(button.dataset.date); showPage('daily'); }));
+    renderMyReports();
+  }
+
+  function renderMyReports() {
+    const { start, end } = C.operatorReportPeriod($('myReportPeriod').value);
+    const showDate = date => new Intl.DateTimeFormat('en-IN', {
+      day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'
+    }).format(new Date(date + 'T00:00:00Z'));
+    const dates = [...new Set([...Object.keys(state.reports), ...Object.keys(state.reportRequests)])]
+      .filter(date => date.length === 10 && date >= start && date <= end && C.validIsoDate(date))
+      .sort().reverse();
+    const saved = dates.map(date => state.reports[date]).filter(Boolean);
+    const totals = C.operatorReportSummary(saved);
+    const count = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 1 });
+    const percentage = value => value == null ? '—' : count.format(value) + '%';
+    $('myReportDateRange').textContent = showDate(start) + ' – ' + showDate(end);
+    $('myReportTotals').innerHTML = [
+      ['Saved', saved.length], ['Target', totals.target ? count.format(totals.target) + ' pcs' : '—'],
+      ['Actual', count.format(totals.actual) + ' pcs'], ['Achievement', percentage(totals.percent)],
+      ['Good / Rejected', count.format(totals.good) + ' / ' + count.format(totals.rejected)]
+    ].map(([label, value]) => `<span>${label} <b>${value}</b></span>`).join('');
+    const note = $('myReportTargetNote');
+    note.hidden = totals.missingTargets === 0;
+    note.textContent = totals.missingTargets ? `${totals.missingTargets} job(s) without a target. Achievement uses jobs with a target.` : '';
+
+    $('myReportRows').innerHTML = dates.map(date => {
+      const row = state.reports[date];
+      const request = state.reportRequests[date];
+      const savedCurrent = row && request?.status === 'PROCESSED' && (!row.requestId || row.requestId === request.requestId);
+      const status = savedCurrent || !request ? 'Saved' :
+        ({ PENDING: 'Pending verification', PROCESSING: 'Pending verification', PROCESSED: 'Waiting for saved report',
+          REJECTED: 'Needs correction', FAILED: 'Save failed' })[request.status] || 'Submitted';
+      const label = C.escapeHtml(date) + ' · ' + C.escapeHtml(row?.shift || request?.shift || '—');
+      const machines = row ? [...new Set(C.asArray(row.jobs).map((raw, index) => C.normalizeJob(raw, index).workMachine).filter(Boolean))].join(' + ') : '';
+      const jobs = row ? C.asArray(row.jobs).map((raw, index) => {
+        const job = C.normalizeJob(raw, index);
+        const cycles = job.parts.map(part => {
+          const cycle = C.cyclePerformance(part.estimatedCycleMinutes, part.cycleMinutes);
+          return `S${part.number} ${part.machine}: ${part.estimatedCycleMinutes || '—'} / ${part.cycleMinutes || '—'} min · ${cycle.status}`;
+        }).join(' | ');
+        const inserts = job.insertUsed ? job.insertUsages.map(usage => usage.sku).join(', ') : '—';
+        return `${job.name}: ${cycles} · Inserts ${inserts} · ${job.status || C.jobProcessStatus(job)}`;
+      }).join(' / ') : '';
+      const time = row && C.reportTotals(row);
+      const output = row && C.operatorReportSummary([row]);
+      return `<tr><td data-label="Date / Shift">${label}</td>
+        <td data-label="Machine">${C.escapeHtml(machines || row?.machine || request?.machine || '—')}</td>
+        <td data-label="Jobs / Status" class="wrap"><b>${status}</b>${jobs ? '<br>' + C.escapeHtml(jobs) : ''}</td>
+        <td data-label="Presence / Break / Net">${time ? [time.presenceMinutes, time.breakMinutes, time.netActiveMinutes].map(durationLabel).join(' / ') : '—'}</td>
+        <td data-label="Good / Rejected">${output ? `${output.good} / ${output.rejected}` : '—'}</td>
+        <td data-label="Target / Actual">${output ? `${output.target ? count.format(output.target) : '—'} / ${output.actual} · ${percentage(output.percent)}` : '—'}</td>
+        <td data-label="Action"><button type="button" data-report-date="${C.escapeHtml(date)}">Open</button></td></tr>`;
+    }).join('') || emptyRow(7, 'இந்தக் காலத்திற்கு ரிப்போர்ட் இல்லை.');
   }
 
   function renderNotices() {
@@ -445,9 +587,9 @@
     const base = 'cncManager'; const uid = state.user.uid;
     listen(`${base}/publicMaster/inserts`, 'inserts', renderMasters); listen(`${base}/publicInventory`, 'inventory', renderMasters);
     state.db.ref(`${base}/operatorAssignments/${uid}`).on('value', snapshot => { state.batches = snapshot.val() || {}; state.assignmentsLoaded = true; renderProductionBatches(); renderIssueMachines(); }, error => setStatus($('globalStatus'), error.message, 'error')); listen(`${base}/batchUpdateRequests/${uid}`, 'batchRequests', renderBatchRequests);
-    listen(`${base}/operatorData/${uid}/issues`, 'issues', () => { renderOpenIssues(); refreshJobInsertOptions(); }); listen(`${base}/operatorReportViews/${uid}`, 'reports', () => { renderHistory(); loadReport($('reportDate').value); });
+    listen(`${base}/operatorData/${uid}/issues`, 'issues', () => { renderOpenIssues(); refreshJobInsertOptions(); }); listen(`${base}/operatorReportViews/${uid}`, 'reports', () => { renderHistory(); syncReportView(); });
     listen(`${base}/publicMachineState`, 'machineState', () => { renderIssueMachines(); renderOpenIssues(); });
-    listen(`${base}/reportRequests/${uid}`, 'reportRequests', renderRequests);
+    listen(`${base}/reportRequests/${uid}`, 'reportRequests', () => { renderRequests(); renderMyReports(); });
     listen(`${base}/screenOcrRequests/${uid}`, 'ocrRequests', renderOcrRequests);
     listen(`${base}/issueRequests/${uid}`, 'issueRequests', renderRequests); listen(`${base}/returnRequests/${uid}`, 'returnRequests', renderRequests);
     listen(`${base}/publicNotices`, 'notices', renderNotices);
@@ -460,7 +602,22 @@
     $('issueSku').addEventListener('change', updateIssueSku); $('issueForm').addEventListener('submit', submitIssue);
     $('returnAction').addEventListener('change', updateReturnFields); $('returnIssue').addEventListener('change', updateLifePreview);
     ['returnGood', 'returnReject', 'returnMinutes', 'returnEdges', 'returnUnused'].forEach(id => $(id).addEventListener('input', updateLifePreview));
-    $('returnForm').addEventListener('submit', submitReturn); $('reportForm').addEventListener('submit', saveReport); $('reportDate').addEventListener('change', () => { loadReport($('reportDate').value); renderRequests(); renderOcrRequests(); }); $('reportMachine').addEventListener('change', updateReportTotals);
+    $('returnForm').addEventListener('submit', submitReturn); $('reportForm').addEventListener('submit', saveReport); $('reportDate').addEventListener('change', () => { loadReport($('reportDate').value); renderSavedReportSummary(); renderRequests(); renderOcrRequests(); }); $('reportMachine').addEventListener('change', updateReportTotals);
+    $('myReportPeriod').addEventListener('change', renderMyReports);
+    $('myReportRows').addEventListener('click', event => {
+      const button = event.target.closest('button[data-report-date]');
+      if (!button) return;
+      $('reportDate').value = button.dataset.reportDate;
+      loadReport(button.dataset.reportDate);
+      renderSavedReportSummary();
+      renderRequests();
+      renderOcrRequests();
+      showPage('daily');
+    });
+    renderMyReports();
+    const markReportEdited = event => { if (event.target.id !== 'reportDate') state.reportDirty = true; };
+    $('reportForm').addEventListener('input', markReportEdited);
+    $('reportForm').addEventListener('change', markReportEdited);
     $('startVoiceEntry').addEventListener('click', startVoiceEntry); $('applyVoiceEntry').addEventListener('click', applyVoiceCommand);
     updateReturnFields();
   }
@@ -471,7 +628,7 @@
     if (!context.profile.operatorCode) { setStatus($('globalStatus'), 'இந்த account-க்கு Operator Code mapping இல்லை. Admin-ஐ தொடர்பு கொள்ளவும்.', 'error'); document.querySelectorAll('form button[type=submit]').forEach(button => { button.disabled = true; }); return; }
     $('operatorIdentity').textContent = context.profile.displayName || context.user.displayName || context.user.email; $('operatorCodeLabel').textContent = `${context.profile.operatorCode} · Shift ${context.profile.shift || 'A'}`;
     setupForms(); setupListeners();
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('./service-worker.js?v=37.2', { updateViaCache: 'none' }).then(registration => registration.update()).catch(console.warn);
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('./service-worker.js?v=37.4-spark.1', { updateViaCache: 'none' }).then(registration => registration.update()).catch(console.warn);
   }
 
   if (!C || !globalThis.CNCAuth) throw new Error('V37 core/auth scripts failed to load.');

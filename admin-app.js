@@ -9,6 +9,8 @@
     restorePreview: null, lastStockRequestId: '', noticeMediaBlob: null, noticeMediaName: '', noticeMediaType: '', noticePreviewUrl: '', voiceRecorder: null, voiceStream: null, voiceTimer: null, discardVoice: false
   };
   const $ = id => document.getElementById(id);
+  let openReview = null;
+  let reviewing = false;
   const values = value => C.objectValues(value);
   const stamp = value => {
     if (!value) return '—';
@@ -46,7 +48,7 @@
   };
   const allReportRequests = () => {
     const rows = [];
-    Object.entries(state.reportRequests || {}).forEach(([uid, group]) => Object.entries(group || {}).forEach(([date, value]) => rows.push({ _dateKey: date, ownerUid: uid, ...(value || {}) })));
+    Object.entries(state.reportRequests || {}).forEach(([uid, group]) => Object.entries(group || {}).forEach(([date, value]) => rows.push({ ...(value || {}), _dateKey: date, ownerUid: uid })));
     return rows;
   };
   const hasRateSnapshot = report => C.asArray(report?.jobs).some(job => C.asArray(job?.parts).some(part => String(part?.rateCalculatedBy || '').toUpperCase() === 'SERVER'));
@@ -261,14 +263,15 @@
     const batchId = C.safeKey(C.newId('BATCH')); const operations = C.asArray(job.operations).slice(0, job.operationCount || 1).map((op, index) => ({ ...C.normalizeOperation(op, index), state: 'PENDING', operatorCode: '', operatorUid: '', startedAt: 0, completedAt: 0, completedQty: 0, actualCycleMinutes: 0, cycleVarianceMinutes: 0, cycleVariancePercent: 0, cycleStatus: 'NOT RECORDED' }));
     const row = C.normalizeProductionBatch({ batchId, estimateId: $('batchEstimate').value, companyId, companyName: company.name, jobMasterId, jobName: job.name, partNo: job.partNo, poNumber: $('batchPo').value, drawingId: job.drawingId, drawingNo: job.drawingNo, drawingRevision: job.drawingRevision, drawingStoragePath: drawing.storagePath || '', assignedOperatorUid, assignedOperatorCode: operator.code, assignedOperatorName: operator.name, targetQty, dueDate, operationCount: operations.length, operations, requireActualCycle: true }); row.status = 'PENDING'; row.createdBy = state.user.uid; row.createdAt = firebase.database.ServerValue.TIMESTAMP; row.updatedAt = firebase.database.ServerValue.TIMESTAMP;
     const assignment = C.validateOperatorMachineAssignment(state.batches, row, assignedOperatorUid); if (!assignment.ok) return setStatus($('batchStatus'), `${assignment.errors.join(' ')} தற்போது: ${assignment.load.machineCodes.join(' + ')}.`, 'error'); row.assignmentMachineCount = assignment.load.machineCount; row.assignedMachineCodes = assignment.load.machineCodes;
-    try { await state.db.ref(`cncManager/productionBatches/${batchId}`).set(row); await audit('BATCH_CREATE', { batchId, companyId, jobMasterId, targetQty, assignedOperatorUid }); $('batchForm').reset(); refreshProductionSelects(); setStatus($('batchStatus'), `${batchId} created and assigned to ${operator.name || operator.code}.`, 'ok'); }
+    try { await state.db.ref('cncManager').update(C.batchAssignmentUpdates(row)); await audit('BATCH_CREATE', { batchId, companyId, jobMasterId, targetQty, assignedOperatorUid }); $('batchForm').reset(); refreshProductionSelects(); setStatus($('batchStatus'), `${batchId} created and assigned to ${operator.name || operator.code}.`, 'ok'); }
     catch (error) { setStatus($('batchStatus'), error.message, 'error'); }
   }
 
   async function saveBatchAssignment(id) {
     const select = document.querySelector(`.batch-operator[data-id="${CSS.escape(id)}"]`); const uid = select?.value; const operator = values(state.operators).find(row => row.uid === uid && row.active !== false); const batch = C.normalizeProductionBatch(state.batches[id]); if (!operator) return alert('Active operator தேர்வு செய்யவும்.'); if (uid !== batch.assignedOperatorUid && batch.operations.some(operation => operation.state === 'RUNNING')) return alert('Side RUNNING நிலையில் operator assignment மாற்ற முடியாது. முதலில் அந்த Side-ஐ complete செய்யவும்.');
     const candidate = { ...batch, assignedOperatorUid: uid, assignedOperatorCode: operator.code, assignedOperatorName: operator.name }; const assignment = C.validateOperatorMachineAssignment(state.batches, candidate, uid); if (!assignment.ok) return alert(`${assignment.errors.join(' ')} தற்போது: ${assignment.load.machineCodes.join(' + ')}.`);
-    try { await state.db.ref(`cncManager/productionBatches/${id}`).update({ assignedOperatorUid: uid, assignedOperatorCode: operator.code, assignedOperatorName: operator.name, assignmentMachineCount: assignment.load.machineCount, assignedMachineCodes: assignment.load.machineCodes, updatedAt: firebase.database.ServerValue.TIMESTAMP }); await audit('BATCH_ASSIGNMENT', { batchId: id, assignedOperatorUid: uid, machines: assignment.load.machineCodes }); setStatus($('globalStatus'), `${id} assigned to ${operator.name || operator.code}: ${assignment.load.machineCodes.join(' + ')} (${assignment.load.machineCount}/${C.MAX_OPERATOR_MACHINES}).`, 'ok'); }
+    try { const patch = { assignedOperatorUid: uid, assignedOperatorCode: operator.code, assignedOperatorName: operator.name, assignmentMachineCount: assignment.load.machineCount, assignedMachineCodes: assignment.load.machineCodes, updatedAt: firebase.database.ServerValue.TIMESTAMP };
+      await state.db.ref('cncManager').update(C.batchAssignmentUpdates({ ...candidate, ...patch }, batch.assignedOperatorUid, patch)); await audit('BATCH_ASSIGNMENT', { batchId: id, assignedOperatorUid: uid, machines: assignment.load.machineCodes }); setStatus($('globalStatus'), `${id} assigned to ${operator.name || operator.code}: ${assignment.load.machineCodes.join(' + ')} (${assignment.load.machineCount}/${C.MAX_OPERATOR_MACHINES}).`, 'ok'); }
     catch (error) { setStatus($('globalStatus'), error.message, 'error'); }
   }
 
@@ -276,7 +279,7 @@
     const selector = (name) => document.querySelector(`.${name}[data-id="${CSS.escape(id)}"]`); const batch = C.normalizeProductionBatch(state.batches[id]); const patch = { inspectionComplete: selector('batch-inspection').checked, oilingComplete: selector('batch-oiling').checked, packingComplete: selector('batch-packing').checked, dispatchReady: selector('batch-dispatch').checked, hold: selector('batch-hold').checked };
     const machiningComplete = batch.operations.every(op => op.state === 'COMPLETE'); if (patch.dispatchReady && (!machiningComplete || !patch.inspectionComplete || !patch.oilingComplete || !patch.packingComplete)) return alert('All Head/Side COMPLETE + Inspection + Oiling + Packing முடிந்த பிறகே Dispatch Ready செய்யலாம்.');
     const next = { ...batch, ...patch }; patch.status = C.productionBatchStatus(next); patch.finalUpdatedBy = state.user.uid; patch.updatedAt = firebase.database.ServerValue.TIMESTAMP;
-    try { await state.db.ref(`cncManager/productionBatches/${id}`).update(patch); await audit('BATCH_FINAL_STAGE', { batchId: id, status: patch.status }); setStatus($('globalStatus'), `${id}: ${patch.status}`, 'ok'); }
+    try { await state.db.ref('cncManager').update(C.batchAssignmentUpdates({ ...next, ...patch }, batch.assignedOperatorUid, patch)); await audit('BATCH_FINAL_STAGE', { batchId: id, status: patch.status }); setStatus($('globalStatus'), `${id}: ${patch.status}`, 'ok'); }
     catch (error) { setStatus($('globalStatus'), error.message, 'error'); }
   }
 
@@ -386,7 +389,7 @@
     return C.money(amount);
   }
 
-  function percentageLabel(value) { return `${C.number(value).toFixed(1)}%`; }
+  function percentageLabel(value) { return value == null ? '—' : `${C.number(value).toFixed(1)}%`; }
 
   function turnoverChartSvg(rows) {
     if (!rows.length) return '<div class="empty">Turnover data இல்லை.</div>';
@@ -400,6 +403,38 @@
       return `${line}<circle class="target-point" cx="${x}" cy="${y(row.target)}" r="3"><title>${C.escapeHtml(`Target ${C.money(row.target)}`)}</title></circle>`;
     }).join('');
     return `<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true" focusable="false">${grid}<line class="chart-axis-line" x1="${left}" y1="${top + plotHeight}" x2="${width - right}" y2="${top + plotHeight}"></line>${columns}${target}</svg>`;
+  }
+
+  function renderProductionOverview(reports) {
+    const status = $('shopFloorToday');
+    if (status) status.innerHTML = C.shopFloorSummary(state.batches).map(row => {
+      const cards = row.batches.map(batch => `<div><b>${C.escapeHtml(batch.job || batch.id)}</b> · Side ${batch.side} · ${badge(batch.status)} · மீதி ${batch.remaining}</div>`).join('');
+      return `<div class="notice"><b>${C.escapeHtml(row.machine)}</b>${cards || '<div class="muted">Job நிலை பதிவு இல்லை</div>'}</div>`;
+    }).join('');
+    const exceptions = $('dailyExceptionRows');
+    if (exceptions) {
+      const rows = reports.flatMap(report => C.asArray(report.jobs).map(raw => {
+        const job = C.normalizeJob(raw);
+        return { job, report, performance: C.jobPerformance(job, report.machine) };
+      })).filter(row => row.job.downtimeMinutes || row.performance.needsAction);
+      exceptions.innerHTML = rows.map(({job,report,performance}) => {
+        const machine = job.workMachine || report.machine || '—';
+        const who = report.operatorName || report.operatorCode || '—';
+        const reason = [job.downtimeMinutes ? `Stop ${job.downtimeMinutes} min` : '', job.downtimeReason, job.performanceReason].filter(Boolean).join(' · ') || 'பதிவு இல்லை';
+        const action = [job.correctiveAction, job.actionOwner, job.actionDueDate].filter(Boolean).join(' · ') || 'பதிவு இல்லை';
+        return `<tr><td data-label="Machine / Shift">${C.escapeHtml(machine)} · ${C.escapeHtml(report.shift || '—')}</td><td data-label="Job / Operator">${C.escapeHtml(job.name)} · ${C.escapeHtml(who)}</td><td data-label="Work %" class="${performance.tone}">${percentageLabel(performance.percent)}</td><td data-label="Stop / Reason">${C.escapeHtml(reason)}</td><td data-label="Action / Owner / Due">${C.escapeHtml(action)}</td></tr>`;
+      }).join('') || emptyRow(5, 'சேவ் ஆன பதிவுகளில் கவனிக்க வேண்டிய நிறுத்தமோ குறைந்த உற்பத்தியோ இல்லை.');
+    }
+    const balance = $('dailyBalanceRows');
+    if (balance) {
+      const moneyOrBlank = n => n == null ? '—' : C.money(n);
+      const rows = reports.flatMap(report => C.asArray(report.jobs).map(job =>
+        C.dailyJobBalance(job, state.settings?.machineRates || {}, report.machine)));
+      balance.innerHTML = rows.map(row => {
+        const tone = row.balance == null ? 'muted' : row.balance < 0 ? 'badtxt' : row.balance > 0 ? 'goodtxt' : '';
+        return `<tr><td data-label="Job / Machine">${C.escapeHtml(row.job)} · ${C.escapeHtml(row.machine)}</td><td data-label="Good / Reject">${row.good} / ${row.rejected}</td><td data-label="Production value">${moneyOrBlank(row.value)}</td><td data-label="Machine cost">${moneyOrBlank(row.machineCost)}</td><td data-label="Balance ₹" class="${tone}">${moneyOrBlank(row.balance)}</td><td data-label="Balance %" class="${tone}">${row.percent == null ? '—' : row.percent.toFixed(2) + '%'}</td></tr>`;
+      }).join('') || emptyRow(6, 'இந்தத் தேதிக்கு சேவ் ஆன ரிப்போர்ட் இல்லை.');
+    }
   }
 
   function renderDashboard() {
@@ -418,8 +453,19 @@
     const growth = turnover.currentGrowthPercent; const growthText = growth == null ? 'Previous month data தேவை' : `${growth >= 0 ? '+' : ''}${growth.toFixed(1)}%`;
     $('turnoverSummary').innerHTML = `<span>Current: <b>${C.money(currentTurnover)}</b></span><span>Growth: <b class="${growth != null && growth < 0 ? 'badtxt' : 'goodtxt'}">${C.escapeHtml(growthText)}</b></span><span>6M total: <b>${C.money(turnover.sixMonthTotal)}</b></span><span>12M total: <b>${C.money(turnover.periodTotal)}</b></span><span>Source: ${badge(turnover.current?.source || 'PRODUCTION')}</span>`;
     $('turnoverChart').innerHTML = turnoverChartSvg(chartRows);
-    $('shiftPerformance').innerHTML = [shiftA, shiftB].map(row => `<div class="shift-performance-row"><div class="shift-performance-heading"><b>Shift ${row.shift}</b><span>${percentageLabel(row.percentage)}</span></div><div class="performance-track"><i style="width:${Math.min(100, Math.max(0, row.percentage))}%"></i></div><small>Target ${row.target.toFixed(1)} · Actual ${row.actual} · ${row.activeOperators} active operator(s) · ${row.reports} report(s)</small></div>`).join('');
-    $('operatorPerformanceRows').innerHTML = metrics.operatorPerformance.map(row => `<tr><td>${C.escapeHtml(row.name || '—')}</td><td><b>${C.escapeHtml(row.code)}</b></td><td>${C.escapeHtml(row.shift || '—')}</td><td>${row.target.toFixed(1)}</td><td>${row.actual}</td><td><b class="${row.percentage >= 100 ? 'goodtxt' : row.percentage > 0 ? '' : 'muted'}">${percentageLabel(row.percentage)}</b></td><td>${row.insertQuantity}</td><td>${C.money(row.insertValue)}</td></tr>`).join('') || emptyRow(8, 'Active operator/report data இல்லை.');
+    $('shiftPerformance').innerHTML = [
+      [shiftA, 'Shift A'], [shiftB, 'Shift B'], [metrics.combinedShiftPerformance, 'A + B Overall']
+    ].map(([row, title]) => {
+      const status = !row.reports ? 'No reports' : row.percentage == null ? 'No target' : percentageLabel(row.percentage);
+      const progress = row.percentage == null ? '' : `<div class="performance-track"><i style="width:${Math.min(100, Math.max(0, row.percentage))}%"></i></div>`;
+      const roster = row.activeOperators == null ? '' : ` · Current roster: ${row.activeOperators}`;
+      return `<div class="shift-performance-row"><div class="shift-performance-heading"><b>${title}</b><span>${status}</span></div>${progress}<small>Target ${row.target.toFixed(1)} · Actual ${row.actual} · Submitted: ${row.submittedOperators}${roster}</small></div>`;
+    }).join('');
+    $('operatorPerformanceRows').innerHTML = metrics.operatorPerformance.map(row => {
+      const status = !row.reports ? 'Not submitted' : row.percentage == null ? 'No target' : percentageLabel(row.percentage);
+      const tone = row.percentage >= 100 ? 'goodtxt' : row.percentage == null ? 'muted' : '';
+      return `<tr><td>${C.escapeHtml(row.name || '—')}</td><td><b>${C.escapeHtml(row.code)}</b></td><td>${C.escapeHtml(row.shift || '—')}</td><td>${row.reports ? row.target.toFixed(1) : '—'}</td><td>${row.reports ? row.actual : '—'}</td><td><b class="${tone}">${status}</b></td><td>${row.insertQuantity}</td><td>${C.money(row.insertValue)}</td></tr>`;
+    }).join('') || emptyRow(8, 'Active operator/report data இல்லை.');
     $('turnoverRows').innerHTML = turnover.rows.slice().reverse().map(row => `<tr><td><b>${C.escapeHtml(row.label)}</b></td><td>${C.money(row.productionRevenue)}</td><td>${row.confirmedTurnover == null ? '—' : C.money(row.confirmedTurnover)}</td><td>${row.target > 0 ? C.money(row.target) : '—'}</td><td class="${row.growthPercent != null && row.growthPercent < 0 ? 'badtxt' : 'goodtxt'}">${row.growthPercent == null ? '—' : `${row.growthPercent >= 0 ? '+' : ''}${row.growthPercent.toFixed(1)}%`}</td><td>${badge(row.source)}</td><td><button class="edit-turnover" data-month="${row.month}">Edit</button></td></tr>`).join('');
     document.querySelectorAll('.edit-turnover').forEach(button => button.addEventListener('click', () => editMonthlyTurnover(button.dataset.month)));
     const issues = values(state.issues);
@@ -437,6 +483,7 @@
       const user = userFor(row.ownerUid); return `<tr><td>${C.escapeHtml(user.displayName || row.operatorCode || row.ownerUid)}</td><td>${C.escapeHtml(row.machine)}</td><td>${C.escapeHtml(row.sku)}</td><td>${badge(row.status)}</td><td>${stamp(row.issuedAt)}</td></tr>`;
     }).join('') || emptyRow(5, 'No open issues.');
     $('dashReportRows').innerHTML = reportTableRows(reports, true);
+    renderProductionOverview(reports);
   }
 
   function reportTableRows(reports, compact = false) {
@@ -456,12 +503,71 @@
   function renderReports() {
     const from = $('reportFrom').value || '0000-01-01'; const to = $('reportTo').value || '9999-12-31';
     $('reportRows').innerHTML = reportTableRows(allReports().filter(row => row.date >= from && row.date <= to));
-    $('reportRequestRows').innerHTML = allReportRequests().filter(row => row.status !== 'PROCESSED').sort((a, b) => C.number(b.requestedAt) - C.number(a.requestedAt)).slice(0, 100).map(row => { const user = userFor(row.ownerUid); return `<tr><td>${stamp(row.requestedAt)}</td><td>${C.escapeHtml(row.date || row._dateKey)}</td><td>${C.escapeHtml(user.displayName || row.operatorName || row.operatorCode)}</td><td>${badge(row.status)}</td><td class="wrap">${C.escapeHtml(row.error || (row.submittedLate ? 'Late submission' : '—'))}</td></tr>`; }).join('') || emptyRow(5, 'No pending or rejected report requests.');
+    const requests = allReportRequests().filter(row => row.status !== 'PROCESSED')
+      .sort((a, b) => Number(b.status === 'PENDING') - Number(a.status === 'PENDING') || C.number(b.requestedAt) - C.number(a.requestedAt));
+    $('reportRequestRows').innerHTML = requests.slice(0, 100).map(row => {
+      const user = userFor(row.ownerUid);
+      const context = [row.ownerUid, row._dateKey, row.requestId].map(C.escapeHtml);
+      const action = row.status === 'PENDING' ?
+        `<button type="button" data-report-uid="${context[0]}" data-report-date="${context[1]}" data-request-id="${context[2]}">Review</button>` : '—';
+      return `<tr><td>${stamp(row.requestedAt)}</td><td>${C.escapeHtml(row.date || row._dateKey)}</td><td>${C.escapeHtml(user.displayName || row.operatorName || row.operatorCode)}</td><td>${badge(row.status)}</td><td class="wrap">${C.escapeHtml(row.error || (row.submittedLate ? 'Late submission' : '—'))}</td><td>${action}</td></tr>`;
+    }).join('') || emptyRow(6, 'No pending or rejected report requests.');
     const edgeRows = C.edgePerformanceRecords(state.issues, state.inserts).filter(row => { const date = row.createdAt ? C.today(new Date(row.createdAt)) : ''; return date >= from && date <= to; }).sort((a, b) => C.number(b.createdAt) - C.number(a.createdAt));
     const edgeSummary = C.edgePerformanceSummary(edgeRows).sort((a, b) => a.quality === b.quality ? String(a.sku).localeCompare(String(b.sku)) : a.quality === 'POOR' ? -1 : 1);
     $('edgeSummaryRows').innerHTML = edgeSummary.map(row => `<tr><td><b>${C.escapeHtml(row.sku)}</b><br>${C.escapeHtml([row.brand, row.grade].filter(Boolean).join(' / ') || row.insertName)}</td><td>${C.escapeHtml(`${row.machine} · ${row.job} · ${row.partNo}`)}</td><td>${row.samples} / ${row.edges}</td><td><b>${row.averageGoodPerEdge.toFixed(1)}</b></td><td>${row.expectedPartsPerEdge || 'Not set'}</td><td>${row.goodSamples} / ${row.poorSamples} (${row.goodRate.toFixed(1)}% GOOD)</td><td>${badge(row.quality)} · ${C.escapeHtml(row.purchaseAction)}</td></tr>`).join('') || emptyRow(7, 'No edge samples in this date range.');
     $('edgePerformanceRows').innerHTML = edgeRows.map(row => `<tr><td>${stamp(row.createdAt)}</td><td><b>${C.escapeHtml(row.sku)}</b><br>${C.escapeHtml([row.brand, row.grade].filter(Boolean).join(' / ') || row.insertName)}</td><td>${C.escapeHtml(`${row.machine} · ${row.job} · ${row.partNo}`)}</td><td>${row.edgeFrom === row.edgeTo ? row.edgeFrom : `${row.edgeFrom}–${row.edgeTo}`}</td><td><b>${row.goodParts}</b> (${row.goodPerEdge.toFixed(1)}/edge)</td><td>${row.rejectedParts}</td><td>${row.cuttingMinutes.toFixed(1)}</td><td>${row.expectedPartsPerEdge || 'Not set'}</td><td>${badge(row.quality)}</td></tr>`).join('') || emptyRow(9, 'No per-edge insert entries in this date range.');
     document.querySelectorAll('.view-job-screen').forEach(button => button.addEventListener('click', () => viewJobScreen(button.dataset.path)));
+  }
+
+  function showReportReview({reportUid: uid, reportDate: date, requestId}) {
+    const row = state.reportRequests[uid]?.[date];
+    if (!row || row.requestId !== requestId || row.status !== 'PENDING') {
+      setStatus($('reportReviewFeedback'), 'This request has changed. Open the latest report.', 'warn');
+      return;
+    }
+    openReview = {uid, date, requestId};
+    const operator = userFor(uid);
+    $('reportReviewContext').textContent = [operator.displayName || row.operatorName, row.operatorCode, date, 'Shift ' + row.shift].join(' · ');
+    $('reportReviewJobs').innerHTML = C.asArray(row.jobs).map((raw, index) => {
+      const job = C.normalizeJob(raw, index);
+      const batch = state.batches[job.batchId];
+      const jobNotes = [
+        `${job.workMachine || '—'} · PO ${batch?.poNumber || '—'} · Drawing ${batch?.drawingNo || '—'}`,
+        `${C.format12HourTime(job.inTime, job.inPeriod)} – ${C.format12HourTime(job.outTime, job.outPeriod)} · ${job.runMinutes} min production`,
+        `Actual ${job.actual} · Good ${job.good} · Rejected ${job.rejected}`,
+        `Break ${job.recordedBreakMinutes} min · Setting ${job.setupMinutes} min · Scrap ${job.scrapMinutes} min`,
+        job.scrapReason, job.downtimeReason, job.performanceReason, job.correctiveAction,
+        ...job.parts.map(part => `Side ${part.number} · ${part.machine} · ${part.cycleMinutes} min/pc`),
+        job.insertUsages.length ? 'Inserts · ' + job.insertUsages.map(insert => insert.sku).join(', ') : ''
+      ].filter(Boolean).map(C.escapeHtml).join('<br>');
+      return `<article class="card"><h3>${C.escapeHtml(batch?.jobName || job.name)}</h3><p>${jobNotes}</p></article>`;
+    }).join('') + (row.note ? `<p>${C.escapeHtml(row.note)}</p>` : '');
+    $('reportReviewReason').value = '';
+    $('reportReviewError').className = 'notice hidden';
+    $('reportReviewDialog').showModal();
+  }
+
+  async function finishReportReview(event) {
+    event.preventDefault();
+    if (!openReview || reviewing) return;
+    const action = event.submitter?.value;
+    const buttons = $('reportReviewForm').querySelectorAll('button');
+    reviewing = true;
+    buttons.forEach(button => { button.disabled = true; });
+    try {
+      await C.submitReportReview(state.db.ref('cncManager'), {
+        ...openReview, reviewer: state.user.uid, action, reason: $('reportReviewReason').value,
+        timestamp: firebase.database.ServerValue.TIMESTAMP
+      });
+      setStatus($('reportReviewFeedback'), action === 'approve' ? 'Report approved and saved.' : 'Report returned with the correction.', 'ok');
+      $('reportReviewDialog').close();
+    } catch (error) {
+      setStatus($('reportReviewError'), error.code === 'PERMISSION_DENIED' ?
+        'This request may already have been reviewed, or the approval rules are not active. Reload and check its status.' : error.message, 'error');
+    } finally {
+      reviewing = false;
+      buttons.forEach(button => { button.disabled = false; });
+    }
   }
 
   async function viewJobScreen(storagePath) {
@@ -521,18 +627,44 @@
     await audit('MANUAL_RETURN_VERIFICATION', { uid, returnRequestKey, issueId });
   }
 
+  function calculateQuickSidePlan(event) {
+    event.preventDefault();
+    const result = $('quickSideResult');
+    try {
+      const f = event.currentTarget.elements;
+      const p = globalThis.SRUPlanning.planSide({
+        quantity: f.quantity.valueAsNumber, completed: f.completed.valueAsNumber,
+        cycleMinutes: f.cycle.valueAsNumber, setupMinutes: f.setup.valueAsNumber,
+        todayMinutes: f.today.valueAsNumber, shiftMinutes: f.shift.valueAsNumber
+      });
+      const hours = min => `${(min/60).toFixed(2)} h`;
+      const when = !p.remaining ? 'Already complete' : p.additionalShifts
+        ? `${p.additionalShifts} more shift(s) · final shift: ${p.finishShiftMinute.toFixed(2)} net min`
+        : `Finishes this shift · ${p.finishShiftMinute.toFixed(2)} net min`;
+      result.textContent = `Remaining: ${p.remaining} pcs | Cutting: ${hours(p.runMinutes)} | With setup: ${hours(p.requiredMinutes)} | This shift: ${p.todayPieces} pcs (${p.todayUsedMinutes.toFixed(2)} net min) | Carryover: ${p.carryover} pcs | ${when}`;
+    } catch (error) { result.textContent = error.message; }
+  }
+
+  function operatorDisplayName(value) {
+    const name = typeof value === 'string' ? value.trim() : '';
+    return name && name.length <= 120 ? name : null;
+  }
+
   function renderUsers() {
     const pending = keyedValues(state.roleRequests).filter(row => row.status === 'PENDING');
-    $('roleRequestRows').innerHTML = pending.map(row => `<tr><td><b>${C.escapeHtml(row.displayName)}</b><br>${C.escapeHtml(row.email)}</td><td>${stamp(row.requestedAt)}</td><td><input class="approval-code" data-id="${row._key}" maxlength="30" placeholder="OP-001"></td><td><select class="approval-shift" data-id="${row._key}"><option>A</option><option>B</option></select></td><td><input class="approval-salary" data-id="${row._key}" type="number" min="0" step="0.01" value="0"></td><td><button class="good user-approve" data-id="${row._key}">Approve operator</button> <button class="danger user-reject" data-id="${row._key}">Reject</button></td></tr>`).join('') || emptyRow(6, 'No pending account requests.');
+    $('roleRequestRows').innerHTML = pending.map(row => `<tr><td><input class="approval-name" data-id="${C.escapeHtml(row._key)}" aria-label="Operator name" maxlength="120" value="${C.escapeHtml(row.displayName || '')}"><br>${C.escapeHtml(row.email)}</td><td>${stamp(row.requestedAt)}</td><td><input class="approval-code" data-id="${row._key}" maxlength="30" placeholder="OP-001"></td><td><select class="approval-shift" data-id="${row._key}"><option>A</option><option>B</option></select></td><td><input class="approval-salary" data-id="${row._key}" type="number" min="0" step="0.01" value="0"></td><td><button class="good user-approve" data-id="${row._key}">Approve operator</button> <button class="danger user-reject" data-id="${row._key}">Reject</button></td></tr>`).join('') || emptyRow(6, 'No pending account requests.');
     document.querySelectorAll('.user-approve').forEach(button => button.addEventListener('click', () => approveUser(button.dataset.id)));
     document.querySelectorAll('.user-reject').forEach(button => button.addEventListener('click', () => rejectUser(button.dataset.id)));
-    $('userRows').innerHTML = keyedValues(state.users).sort((a, b) => String(a.displayName).localeCompare(String(b.displayName))).map(row => { const load = row.role === 'operator' ? C.operatorMachineLoad(state.batches, row._key) : null; const machineText = load ? `<br><small>${C.escapeHtml(load.machineCodes.join(' + ') || 'No active machine')} · ${load.machineCount}/${C.MAX_OPERATOR_MACHINES}</small>` : ''; return `<tr><td>${C.escapeHtml(row.displayName)}</td><td>${C.escapeHtml(row.email)}</td><td>${C.escapeHtml(row.role)}</td><td>${C.escapeHtml(row.operatorCode || '—')}${machineText}</td><td>${C.escapeHtml(row.shift || '—')}</td><td>${row.role === 'operator' ? C.money(row.dailySalary) : '—'}</td><td>${badge(row.active ? 'ACTIVE' : 'INACTIVE')}</td><td>${row.role === 'operator' ? `<button class="edit-user" data-id="${row._key}">Edit shift / salary</button> ` : ''}${row._key === state.user.uid ? 'Current user' : `<button class="${row.active ? 'danger' : 'good'} user-toggle" data-id="${row._key}" data-active="${!row.active}">${row.active ? 'Deactivate' : 'Activate'}</button>`}</td></tr>`; }).join('') || emptyRow(8, 'No users.');
+    $('userRows').innerHTML = keyedValues(state.users).sort((a, b) => String(a.displayName).localeCompare(String(b.displayName))).map(row => { const load = row.role === 'operator' ? C.operatorMachineLoad(state.batches, row._key) : null; const machineText = load ? `<br><small>${C.escapeHtml(load.machineCodes.join(' + ') || 'No active machine')} · ${load.machineCount}/${C.MAX_OPERATOR_MACHINES}</small>` : ''; return `<tr><td>${C.escapeHtml(row.displayName)}</td><td>${C.escapeHtml(row.email)}</td><td>${C.escapeHtml(row.role)}</td><td>${C.escapeHtml(row.operatorCode || '—')}${machineText}</td><td>${C.escapeHtml(row.shift || '—')}</td><td>${row.role === 'operator' ? C.money(row.dailySalary) : '—'}</td><td>${badge(row.active ? 'ACTIVE' : 'INACTIVE')}</td><td>${row.role === 'operator' ? `<button class="edit-user" data-id="${row._key}">Edit name / shift / salary</button> ` : ''}${row._key === state.user.uid ? 'Current user' : `<button class="${row.active ? 'danger' : 'good'} user-toggle" data-id="${row._key}" data-active="${!row.active}">${row.active ? 'Deactivate' : 'Activate'}</button>`}</td></tr>`; }).join('') || emptyRow(8, 'No users.');
     document.querySelectorAll('.edit-user').forEach(button => button.addEventListener('click', () => editUser(button.dataset.id)));
     document.querySelectorAll('.user-toggle').forEach(button => button.addEventListener('click', () => toggleUser(button.dataset.id, button.dataset.active === 'true')));
   }
 
   async function approveUser(uid) {
-    const request = state.roleRequests[uid]; if (!request) return;
+    const request = state.roleRequests[uid]; if (!request || request.status !== 'PENDING') return;
+    const nameInput = document.querySelector(`.approval-name[data-id="${CSS.escape(uid)}"]`);
+    const name = operatorDisplayName(nameInput?.value);
+    if (!name) return alert('Enter the operator name (1–120 characters).');
     const codeInput = document.querySelector(`.approval-code[data-id="${CSS.escape(uid)}"]`);
     const shiftInput = document.querySelector(`.approval-shift[data-id="${CSS.escape(uid)}"]`);
     const salaryInput = document.querySelector(`.approval-salary[data-id="${CSS.escape(uid)}"]`);
@@ -541,9 +673,9 @@
     if (!Number.isFinite(dailySalary) || dailySalary < 0) return alert('Daily salary must be zero or higher.');
     const collision = values(state.operators).find(row => row.code === operatorCode && row.uid !== uid);
     if (collision) return alert(`Operator code ${operatorCode} is already assigned.`);
-    if (!confirm(`Approve ${request.email} as operator ${operatorCode}?`)) return;
-    const operator = { code: operatorCode, name: request.displayName || request.email, shift, dailySalary, uid, active: true, updatedAt: firebase.database.ServerValue.TIMESTAMP };
-    const user = { uid, email: request.email || '', displayName: request.displayName || request.email, role: 'operator', operatorCode, shift, dailySalary, active: true, approvedBy: state.user.uid, approvedAt: firebase.database.ServerValue.TIMESTAMP };
+    if (!confirm(`Approve ${request.email} as ${name} (${operatorCode})?`)) return;
+    const operator = { code: operatorCode, name, shift, dailySalary, uid, active: true, updatedAt: firebase.database.ServerValue.TIMESTAMP };
+    const user = { uid, email: request.email || '', displayName: name, role: 'operator', operatorCode, shift, dailySalary, active: true, approvedBy: state.user.uid, approvedAt: firebase.database.ServerValue.TIMESTAMP };
     const updates = {};
     updates[`cncManager/users/${uid}`] = user;
     updates[`cncManager/publicMaster/operators/${C.safeKey(operatorCode)}`] = operator;
@@ -555,12 +687,18 @@
 
   async function editUser(uid) {
     const user = state.users[uid]; if (!user || user.role !== 'operator') return;
+    const operator = operatorFor(user.operatorCode);
+    if (!operator || operator.uid !== uid) return alert('Linked operator record not found. Do not change the existing code.');
+    const nameText = prompt('Operator name:', user.displayName || operator.name || '');
+    if (nameText == null) return;
+    const name = operatorDisplayName(nameText);
+    if (!name) return alert('Enter the operator name (1–120 characters).');
     const shift = String(prompt('Shift A or B:', user.shift || 'A') || '').trim().toUpperCase(); if (!['A', 'B'].includes(shift)) return alert('Shift must be A or B.');
     const salaryText = prompt('Employee daily salary ₹:', String(C.number(user.dailySalary))); if (salaryText == null) return;
     const dailySalary = Number(salaryText); if (!Number.isFinite(dailySalary) || dailySalary < 0) return alert('Daily salary must be zero or higher.');
-    if (!confirm(`Update ${user.displayName} to Shift ${shift}, daily salary ${C.money(dailySalary)}?`)) return;
-    const updates = {}; updates[`cncManager/users/${uid}/shift`] = shift; updates[`cncManager/users/${uid}/dailySalary`] = dailySalary; updates[`cncManager/users/${uid}/updatedAt`] = firebase.database.ServerValue.TIMESTAMP;
-    if (user.operatorCode) { const key = C.safeKey(user.operatorCode); updates[`cncManager/publicMaster/operators/${key}/shift`] = shift; updates[`cncManager/publicMaster/operators/${key}/dailySalary`] = dailySalary; updates[`cncManager/publicMaster/operators/${key}/updatedAt`] = firebase.database.ServerValue.TIMESTAMP; }
+    if (!confirm(`Update ${user.operatorCode}: ${name}, Shift ${shift}, daily salary ${C.money(dailySalary)}?`)) return;
+    const updates = {}; updates[`cncManager/users/${uid}/displayName`] = name; updates[`cncManager/users/${uid}/shift`] = shift; updates[`cncManager/users/${uid}/dailySalary`] = dailySalary; updates[`cncManager/users/${uid}/updatedAt`] = firebase.database.ServerValue.TIMESTAMP;
+    if (user.operatorCode) { const key = C.safeKey(user.operatorCode); updates[`cncManager/publicMaster/operators/${key}/name`] = name; updates[`cncManager/publicMaster/operators/${key}/shift`] = shift; updates[`cncManager/publicMaster/operators/${key}/dailySalary`] = dailySalary; updates[`cncManager/publicMaster/operators/${key}/updatedAt`] = firebase.database.ServerValue.TIMESTAMP; }
     await state.db.ref().update(updates); await audit('USER_PROFILE_UPDATED', { uid, shift, dailySalary });
   }
 
@@ -919,11 +1057,19 @@
     $('companyForm').addEventListener('submit', saveCompany); $('cancelCompanyEdit').addEventListener('click', resetCompanyForm);
     $('drawingForm').addEventListener('submit', saveDrawing);
     $('jobMasterForm').addEventListener('submit', saveJobMaster); $('cancelJobMasterEdit').addEventListener('click', resetJobMasterForm); $('jobCompany').addEventListener('change', refreshProductionSelects); $('jobOperationCount').addEventListener('change', updateJobOperationRows); $('jobDrawing').addEventListener('change', () => { const drawing = drawingFor($('jobDrawing').value); if (drawing.confirmedOperationCount || drawing.suggestedOperationCount) { $('jobOperationCount').value = String(drawing.confirmedOperationCount || drawing.suggestedOperationCount); updateJobOperationRows(); } });
+    $('quickSidePlan').addEventListener('submit', calculateQuickSidePlan);
     $('estimateForm').addEventListener('submit', saveEstimate); $('calculateEstimate').addEventListener('click', calculateEstimatePreview); $('estimateCompany').addEventListener('change', () => { refreshProductionSelects(); calculateEstimatePreview(); }); ['estimateJob', 'estimateQty', 'estimateStartDate', 'estimateMinutesPerDay', 'estimateEfficiency'].forEach(id => $(id).addEventListener('change', calculateEstimatePreview));
     $('batchForm').addEventListener('submit', saveBatch); $('batchCompany').addEventListener('change', refreshProductionSelects); $('batchEstimate').addEventListener('change', applyEstimateToBatch);
     $('insertForm').addEventListener('submit', saveInsert); $('cancelInsertEdit').addEventListener('click', resetInsertForm); $('insertMode').addEventListener('change', () => { if ($('insertMode').value === 'ONE_PIECE') { $('insertPackSize').value = '1'; $('insertPackSize').disabled = true; } else $('insertPackSize').disabled = false; });
     $('stockForm').addEventListener('submit', submitStock); $('noticeForm').addEventListener('submit', publishNotice); $('settingsForm').addEventListener('submit', saveSettings); $('machineRateForm').addEventListener('submit', saveMachineRates); $('companyProfileForm').addEventListener('submit', saveCompanyProfile); $('turnoverForm').addEventListener('submit', saveMonthlyTurnover);
     $('noticeFile').addEventListener('change', () => { const file = $('noticeFile').files[0]; if (file) previewNoticeMedia(file, file.name); else clearNoticeMedia(); }); $('recordVoice').addEventListener('click', toggleVoiceRecording); $('clearNoticeMedia').addEventListener('click', clearNoticeMedia);
+    $('reportRequestRows').addEventListener('click', event => {
+      const button = event.target.closest('button[data-report-uid]');
+      if (button) showReportReview(button.dataset);
+    });
+    $('reportReviewForm').addEventListener('submit', finishReportReview);
+    $('reportReviewDialog').addEventListener('cancel', event => { if (reviewing) event.preventDefault(); });
+    $('closeReportReview').addEventListener('click', () => $('reportReviewDialog').close());
     $('exportReports').addEventListener('click', exportReportsCsv); $('exportEdgePerformance').addEventListener('click', exportEdgePerformanceCsv); $('downloadBackup').addEventListener('click', downloadBackup);
     $('previewRestore').addEventListener('click', previewRestore); $('previewMigration').addEventListener('click', previewLegacy); $('runMigration').addEventListener('click', runLegacyMigration);
   }
@@ -932,7 +1078,7 @@
     state.db = context.db; state.storage = firebase.storage(); state.user = context.user; state.profile = context.profile;
     $('signedUser').textContent = `${context.profile.displayName || context.user.email} · Admin`;
     setupNavigation(); setupForms(); setupListeners();
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('./service-worker.js?v=37.2', { updateViaCache: 'none' }).then(registration => registration.update()).catch(console.warn);
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('./service-worker.js?v=37.4-spark.1', { updateViaCache: 'none' }).then(registration => registration.update()).catch(console.warn);
   }
 
   if (!C || !globalThis.CNCAuth) throw new Error('V37 core/auth scripts failed to load.');

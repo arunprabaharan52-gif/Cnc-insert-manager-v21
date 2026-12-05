@@ -1,5 +1,5 @@
-const CACHE = 'cnc-insert-manager-v37-2-20260920-admin-access-fix';
-const CORE = ['./', './index.html', './admin.html', './operator.html', './app.css', './v31-core.js', './access-control.js', './firebase-config.js', './admin-app.js', './operator-app.js', './manifest.json', './operator-manifest.json', './icon-192.png', './icon-512.png'];
+const CACHE = 'cnc-insert-manager-v37-4-spark-1';
+const CORE = ['./', './index.html', './admin.html', './operator.html', './app.css', './v31-core.js', './access-control.js', './firebase-config.js', './admin-app.js', './operator-app.js', './erp/planning.js', './manifest.json', './operator-manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => Promise.allSettled(CORE.map(url => cache.add(url)))).then(() => self.skipWaiting()));
