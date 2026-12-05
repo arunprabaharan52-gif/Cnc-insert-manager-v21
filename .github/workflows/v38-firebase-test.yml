@@ -1,7 +1,7 @@
 name: V38 Firebase report test (no deploy)
 on:
   push:
-    branches: [erp-v38-development]
+    branches: [erp-v38-development, v38-spark-daily-report]
     paths:
       - .github/workflows/v38-firebase-test.yml
       - firebase.report-emulator.json
@@ -9,6 +9,9 @@ on:
       - functions/**
       - tests/**
       - v31-core.js
+      - erp/report-review.js
+      - admin-app.js
+      - admin.html
 permissions:
   contents: read
 jobs:
@@ -41,3 +44,5 @@ jobs:
         run: |
           printf 'ERP_REPORT_DB_INSTANCE=demo-erp-v38\nERP_REPORT_DB_REGION=us-central1\n' > functions/.env.local
           npx --yes firebase-tools@15.38.1 emulators:exec --config firebase.report-emulator.json --only database,functions,eventarc --project demo-erp-v38 "node --test --test-concurrency=1 tests/batch-assignment-emulator.cjs tests/operator-report-emulator.cjs"
+      - name: Check Spark review with Database only
+        run: npx --yes firebase-tools@15.38.1 emulators:exec --config firebase.report-emulator.json --only database --project demo-erp-v38 "node --test tests/spark-review-emulator.cjs"

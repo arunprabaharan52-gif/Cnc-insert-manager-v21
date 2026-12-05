@@ -377,7 +377,7 @@
       if ($('reportDate').value === selectedDate) {
         const latest = state.reportRequests[selectedDate];
         if (latest?.requestId === record.requestId) renderReportStatus();
-        else setStatus($('reportStatus'), 'ரிப்போர்ட் அனுப்பப்பட்டது. சரிபார்ப்பு இன்னும் முடியவில்லை.', 'warn');
+        else setStatus($('reportStatus'), 'ரிப்போர்ட் சேமிக்கப்பட்டு Admin-க்கு அனுப்பப்பட்டது. உறுதி நிலுவையில் உள்ளது.', 'warn');
       }
     } catch (error) {
       if ($('reportDate').value === selectedDate) setStatus($('reportStatus'), `ரிப்போர்ட் சேவ் ஆகவில்லை: ${error.message}`, 'error');
@@ -460,9 +460,9 @@
     $('reportForm').querySelector('button[type=submit]').disabled = state.reportSaving || isReportInProgress(request);
     if (!request) return;
     if (isReportInProgress(request)) {
-      setStatus($('reportStatus'), `${date}: ரிப்போர்ட் அனுப்பப்பட்டது. சரிபார்ப்பு நிலுவையில் உள்ளது.`, 'warn');
+      setStatus($('reportStatus'), `${date}: ரிப்போர்ட் சேமிக்கப்பட்டு Admin-க்கு அனுப்பப்பட்டது. உறுதி நிலுவையில் உள்ளது.`, 'warn');
     } else if (request.status === 'PROCESSED' && state.reports[date] && (!state.reports[date].requestId || state.reports[date].requestId === request.requestId)) {
-      setStatus($('reportStatus'), `${date}: ரிப்போர்ட் சேவ் ஆனது.${request.submittedLate ? ' நேரக்கெடுவுக்குப் பிறகு அனுப்பப்பட்டது.' : ''}`, 'ok');
+      setStatus($('reportStatus'), `${date}: Admin உறுதி செய்தார். ரிப்போர்ட் இறுதிக் கணக்கில் சேர்ந்தது.${request.submittedLate ? ' நேரக்கெடுவுக்குப் பிறகு அனுப்பப்பட்டது.' : ''}`, 'ok');
     } else if (request.status === 'PROCESSED') {
       setStatus($('reportStatus'), `${date}: சரிபார்ப்பு முடிந்தது. சேவ் ஆன ரிப்போர்ட் வர காத்திருக்கிறது.`, 'warn');
     } else {

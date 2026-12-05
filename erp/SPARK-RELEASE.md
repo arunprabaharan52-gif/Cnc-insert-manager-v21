@@ -1,0 +1,7 @@
+# V38 Daily Report on Firebase Spark
+
+Existing Firebase Auth accounts and role checks stay in place. Operators submit to their own pending inbox; they're not allowed to write reviewed reports or see another operator's inbox. The Admin's Reports list shows the submission before it enters totals. An authenticated Admin can review it, revalidate assigned job/side, quantity and reason/action, and publish both report views and decision in a single write. Rejected submissions keep the previous approved report and can be corrected and resubmitted. A successful decision is tied to the exact pending request ID.
+
+The Spark path does not run Cloud Functions. The Firebase Database rules **must** be tested and applied to the verified existing database before exposing this website build through the production links. Review and merge with the currently deployed rules, confirm existing login/roles and old records still work, and then test Operator save and Admin approval using a dedicated test account. Never deploy the complete Firebase configuration merely to enable this path. The previous automatic test uses isolated synthetic data; do not enable its Cloud Function and the Spark manual processor together in production.
+
+Photo/OCR, automated insert workflows, and guaranteed automatic acceptance while Admin is away are not part of this release. Reports remain saved and pending until a supervisor reviews them.

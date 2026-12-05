@@ -1,5 +1,8 @@
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./report-core.cjs'));
+  else root.CNCReportReview = factory(root.CNCV37);
+})(globalThis, function (core) {
 'use strict';
-const core = require('./report-core.cjs');
 const safeSegment = v => typeof v === 'string' && /^[^.#$\[\]/\x00-\x1f\x7f]{1,180}$/.test(v);
 const dateKey = date => typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) && core.validIsoDate(date);
 class ReportError extends Error {}
@@ -126,4 +129,31 @@ async function processReport(root, { uid, date, eventRequest }) {
   }
 }
 
-module.exports = { processReport, deadline };
+// This path uses the Admin's normal signed-in Firebase session. The rules
+// atomically accept exactly one decision for the current pending request.
+async function reviewReport(root, { uid, date, requestId, reviewerUid, timestamp }) {
+  if (!safeSegment(uid) || !safeSegment(reviewerUid) || !safeSegment(requestId) || !dateKey(date)) throw new Error('Invalid review.');
+  const path = `reportRequests/${uid}/${date}`;
+  const request = await read(root, path);
+  if (request?.status !== 'PENDING' || request.requestId !== requestId) return 'IGNORED';
+  let report;
+  try {
+    report = await prepareReport(root, uid, date, request);
+  } catch (error) {
+    if (!(error instanceof ReportError)) throw error;
+    await root.update({ [path]: { ...request, status: 'REJECTED', reviewedBy: reviewerUid,
+      processedAt: timestamp, error: error.message.slice(0, 500) } });
+    return 'REJECTED';
+  }
+  const finalized = { ...report, processedAt: timestamp, reviewedBy: reviewerUid };
+  const { dailySalary, ...operatorView } = finalized;
+  await root.update({
+    [`operatorData/${uid}/reports/${date}`]: finalized,
+    [`operatorReportViews/${uid}/${date}`]: operatorView,
+    [path]: { ...request, status: 'PROCESSED', reviewedBy: reviewerUid, processedAt: timestamp,
+      submittedLate: report.submittedLate, error: null }
+  });
+  return 'PROCESSED';
+}
+return { processReport, reviewReport, deadline };
+});

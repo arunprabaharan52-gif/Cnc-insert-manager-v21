@@ -498,10 +498,50 @@
     }).join('') || emptyRow(compact ? 11 : 18, 'No reports for this date range.');
   }
 
+  const reviewsInFlight = new Set();
+
+  async function approveReport(uid, date, requestId) {
+    const key = `${uid}/${date}`;
+    if (reviewsInFlight.has(key)) return;
+    if (!window.confirm('இந்த ரிப்போர்ட்டை சரிபார்த்து இறுதிக் கணக்கில் சேர்க்கலாமா?')) return;
+    reviewsInFlight.add(key); renderReports();
+    const status = $('reportReviewStatus');
+    setStatus(status, 'ரிப்போர்ட் சரிபார்க்கப்படுகிறது…', 'warn');
+    try {
+      const result = await globalThis.CNCReportReview.reviewReport(state.db.ref('cncManager'), {
+        uid, date, requestId, reviewerUid: state.user.uid, timestamp: firebase.database.ServerValue.TIMESTAMP
+      });
+      if (result === 'PROCESSED') setStatus(status, 'ரிப்போர்ட் உறுதி செய்யப்பட்டது.', 'ok');
+      else if (result === 'REJECTED') setStatus(status, 'ரிப்போர்ட் ஏற்கப்படவில்லை. கீழே காரணத்தைப் பாருங்க.', 'error');
+      else setStatus(status, 'இந்த ரிப்போர்ட் ஏற்கெனவே மாறிவிட்டது. தற்போதைய நிலையைப் பாருங்க.', 'warn');
+    } catch {
+      setStatus(status, 'உறுதி செய்ய முடியவில்லை. தற்போதைய ரிப்போர்ட் நிலையையும் Firebase அனுமதியையும் சரிபார்க்கவும்.', 'error');
+    } finally {
+      reviewsInFlight.delete(key); renderReports();
+    }
+  }
+
   function renderReports() {
     const from = $('reportFrom').value || '0000-01-01'; const to = $('reportTo').value || '9999-12-31';
     $('reportRows').innerHTML = reportTableRows(allReports().filter(row => row.date >= from && row.date <= to));
-    $('reportRequestRows').innerHTML = allReportRequests().filter(row => row.status !== 'PROCESSED').sort((a, b) => C.number(b.requestedAt) - C.number(a.requestedAt)).slice(0, 100).map(row => { const user = userFor(row.ownerUid); return `<tr><td>${stamp(row.requestedAt)}</td><td>${C.escapeHtml(row.date || row._dateKey)}</td><td>${C.escapeHtml(user.displayName || row.operatorName || row.operatorCode)}</td><td>${badge(row.status)}</td><td class="wrap">${C.escapeHtml(row.error || (row.submittedLate ? 'Late submission' : '—'))}</td></tr>`; }).join('') || emptyRow(5, 'No pending or rejected report requests.');
+    $('reportRequestRows').innerHTML = allReportRequests()
+      .filter(row => row.status !== 'PROCESSED')
+      .sort((a, b) => C.number(b.requestedAt) - C.number(a.requestedAt)).slice(0, 100).map(row => {
+        const user = userFor(row.ownerUid);
+        const e = C.escapeHtml;
+        const reviewKey = `${row.ownerUid}/${row._dateKey}`;
+        const details = C.asArray(row.jobs).map((raw, i) => {
+          const job = C.normalizeJob(raw, i);
+          const rating = C.jobPerformance(job, row.machine);
+          return [job.name, job.workMachine || row.machine, `Actual ${job.actual} · Good ${job.good} · Reject ${job.rejected} · ${rating.percent ?? '—'}%`,
+            job.downtimeMinutes ? `நிறுத்தம் ${job.downtimeMinutes} நிமி: ${job.downtimeReason}` : job.downtimeReason,
+            job.correctiveAction].filter(Boolean).join(' · ');
+        }).join('\n');
+        const button = row.status === 'PENDING' ? ` <button type="button" class="good approve-daily-report" data-uid="${e(row.ownerUid)}" data-date="${e(row._dateKey)}" data-request-id="${e(row.requestId)}"${reviewsInFlight.has(reviewKey) ? ' disabled' : ''}>உறுதி செய்</button>` : '';
+        return `<tr><td>${stamp(row.requestedAt)}</td><td>${e(row.date || row._dateKey)} · ${e(row.shift || '—')}</td><td>${e(user.displayName || row.operatorName || row.operatorCode)}</td><td>${badge(row.status)}${button}</td><td class="wrap preline">${e([row.error, details].filter(Boolean).join('\n') || '—')}</td></tr>`;
+      }).join('') || emptyRow(5, 'சரிபார்க்க வேண்டிய ரிப்போர்ட் இல்லை.');
+    document.querySelectorAll('.approve-daily-report').forEach(button => button.addEventListener('click', () =>
+      approveReport(button.dataset.uid, button.dataset.date, button.dataset.requestId)));
     const edgeRows = C.edgePerformanceRecords(state.issues, state.inserts).filter(row => { const date = row.createdAt ? C.today(new Date(row.createdAt)) : ''; return date >= from && date <= to; }).sort((a, b) => C.number(b.createdAt) - C.number(a.createdAt));
     const edgeSummary = C.edgePerformanceSummary(edgeRows).sort((a, b) => a.quality === b.quality ? String(a.sku).localeCompare(String(b.sku)) : a.quality === 'POOR' ? -1 : 1);
     $('edgeSummaryRows').innerHTML = edgeSummary.map(row => `<tr><td><b>${C.escapeHtml(row.sku)}</b><br>${C.escapeHtml([row.brand, row.grade].filter(Boolean).join(' / ') || row.insertName)}</td><td>${C.escapeHtml(`${row.machine} · ${row.job} · ${row.partNo}`)}</td><td>${row.samples} / ${row.edges}</td><td><b>${row.averageGoodPerEdge.toFixed(1)}</b></td><td>${row.expectedPartsPerEdge || 'Not set'}</td><td>${row.goodSamples} / ${row.poorSamples} (${row.goodRate.toFixed(1)}% GOOD)</td><td>${badge(row.quality)} · ${C.escapeHtml(row.purchaseAction)}</td></tr>`).join('') || emptyRow(7, 'No edge samples in this date range.');

@@ -16,7 +16,8 @@
   <script defer src="./v31-core.js?v=38-followup1"></script>
   <script defer src="./access-control.js?v=37.4"></script>
   <script defer src="./erp/planning.js?v=38-plan1"></script>
-  <script defer src="./admin-app.js?v=38-followup1"></script>
+  <script defer src="./erp/report-review.js?v=38-spark1"></script>
+  <script defer src="./admin-app.js?v=38-spark1"></script>
 </head>
 <body class="cnc-auth-pending">
 <div id="appLoading" class="loading-bar" aria-hidden="true"></div>
@@ -281,7 +282,7 @@
 
   <section id="reports" class="page">
     <div class="page-title"><h2>Daily Reports</h2><div class="actions no-print"><input id="reportFrom" type="date" aria-label="Report from date"><input id="reportTo" type="date" aria-label="Report to date"><button id="exportReports">Export safe CSV</button></div></div>
-    <div class="card"><h3>Pending / rejected report requests</h3><div class="table-wrap"><table><thead><tr><th>Requested</th><th>Date</th><th>Operator</th><th>Status</th><th>Error / audit note</th></tr></thead><tbody id="reportRequestRows"></tbody></table></div></div>
+    <div class="card"><h3>சரிபார்க்க வேண்டிய / திருப்பிய Daily Reports</h3><p class="muted">உறுதி செய்த ரிப்போர்ட் மட்டும் இறுதிக் கணக்கில் சேரும்.</p><div id="reportReviewStatus" class="notice hidden" role="status"></div><div class="table-wrap"><table><thead><tr><th>Requested</th><th>Date</th><th>Operator</th><th>Status</th><th>Error / audit note</th></tr></thead><tbody id="reportRequestRows"></tbody></table></div></div>
     <div class="card"><div class="table-wrap"><table><thead><tr><th>Date</th><th>Operator</th><th>Shift</th><th>Machine</th><th>Jobs / Parts / Side route / Status</th><th>Rate / Cost / Decision</th><th>Presence</th><th>Actual break</th><th>Operator net active</th><th>Machine run total</th><th>Target</th><th>Actual</th><th>Good</th><th>Rejected</th><th>Coolant</th><th>Oil</th><th>Salary / ₹ per good</th><th>Updated</th></tr></thead><tbody id="reportRows"></tbody></table></div></div>
     <div class="card"><div class="page-title"><div><h3>Insert purchase / setup summary</h3><p class="muted">Average actual output configured expected / edge-ஐ எட்டினால் CONTINUE; இல்லையெனில் REVIEW. Sample count பார்த்த பிறகே purchase முடிவு செய்யவும்.</p></div><button id="exportEdgePerformance" class="no-print">Export edge CSV</button></div><div class="table-wrap"><table><thead><tr><th>SKU / Brand / Grade</th><th>Machine · Job · Part</th><th>Samples / Edges</th><th>Avg good / edge</th><th>Expected</th><th>GOOD / POOR samples</th><th>Decision</th></tr></thead><tbody id="edgeSummaryRows"></tbody></table></div></div>
     <div class="card"><h3>Insert edge performance — detailed evidence</h3><p class="muted">ஒவ்வொரு INDEX/REPLACE entry-யும் தனி edge result. Expected good parts / edge-ஐ எட்டினால் GOOD; இல்லையெனில் POOR.</p><div class="table-wrap"><table><thead><tr><th>Date</th><th>SKU / Brand / Grade</th><th>Machine · Job · Part</th><th>Edge</th><th>Good</th><th>Reject</th><th>Cut min</th><th>Expected</th><th>Result</th></tr></thead><tbody id="edgePerformanceRows"></tbody></table></div></div>
