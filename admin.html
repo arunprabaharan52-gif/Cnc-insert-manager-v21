@@ -13,10 +13,10 @@
   <script defer src="https://www.gstatic.com/firebasejs/12.18.0/firebase-database-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/12.18.0/firebase-storage-compat.js"></script>
   <script defer src="./firebase-config.js?v=37.4"></script>
-  <script defer src="./v31-core.js?v=38-daily2"></script>
+  <script defer src="./v31-core.js?v=38-followup1"></script>
   <script defer src="./access-control.js?v=37.4"></script>
   <script defer src="./erp/planning.js?v=38-plan1"></script>
-  <script defer src="./admin-app.js?v=38-daily2"></script>
+  <script defer src="./admin-app.js?v=38-followup1"></script>
 </head>
 <body class="cnc-auth-pending">
 <div id="appLoading" class="loading-bar" aria-hidden="true"></div>
@@ -67,6 +67,11 @@
       <h3>Today's Production Balance</h3>
       <p class="muted">நல்ல பீஸ்களின் உற்பத்தி மதிப்பிலிருந்து, (உற்பத்தி + setup நேரம்) × அதிகபட்ச machine rate கழித்த மதிப்பீடு. இது invoice turnover அல்லது இறுதி லாபம் அல்ல; material, insert மற்றும் tooling செலவுகள் இதில் சேரவில்லை.</p>
       <div class="table-wrap"><table class="mobile-cards"><thead><tr><th>Job / Machine</th><th>Good / Reject</th><th>Production value</th><th>Machine cost</th><th>Balance ₹</th><th>Balance %</th></tr></thead><tbody id="dailyBalanceRows"></tbody></table></div>
+    </div>
+    <div class="card section-space">
+      <h3>Machine Stops &amp; Shift Follow-up</h3>
+      <p class="muted">தேர்ந்தெடுத்த தேதியில் சேவ் ஆன காரணங்கள் மற்றும் அடுத்த நடவடிக்கை. பழைய பதிவில் காரணம் இல்லையென்றால் ‘பதிவு இல்லை’ என வரும்.</p>
+      <div class="table-wrap"><table class="mobile-cards"><thead><tr><th>Machine / Shift</th><th>Job / Operator</th><th>Work %</th><th>Stop / Reason</th><th>Action / Owner / Due</th></tr></thead><tbody id="dailyExceptionRows"></tbody></table></div>
     </div>
     <div id="dashboardSecondaryKpis" class="grid section-space"></div>
     <div class="grid two section-space no-print">

@@ -409,6 +409,20 @@
       const cards = row.batches.map(batch => `<div><b>${C.escapeHtml(batch.job || batch.id)}</b> · Side ${batch.side} · ${badge(batch.status)} · மீதி ${batch.remaining}</div>`).join('');
       return `<div class="notice"><b>${C.escapeHtml(row.machine)}</b>${cards || '<div class="muted">Job நிலை பதிவு இல்லை</div>'}</div>`;
     }).join('');
+    const exceptions = $('dailyExceptionRows');
+    if (exceptions) {
+      const rows = reports.flatMap(report => C.asArray(report.jobs).map(raw => {
+        const job = C.normalizeJob(raw);
+        return { job, report, performance: C.jobPerformance(job, report.machine) };
+      })).filter(row => row.job.downtimeMinutes || row.performance.needsAction);
+      exceptions.innerHTML = rows.map(({job,report,performance}) => {
+        const machine = job.workMachine || report.machine || '—';
+        const who = report.operatorName || report.operatorCode || '—';
+        const reason = [job.downtimeMinutes ? `Stop ${job.downtimeMinutes} min` : '', job.downtimeReason, job.performanceReason].filter(Boolean).join(' · ') || 'பதிவு இல்லை';
+        const action = [job.correctiveAction, job.actionOwner, job.actionDueDate].filter(Boolean).join(' · ') || 'பதிவு இல்லை';
+        return `<tr><td data-label="Machine / Shift">${C.escapeHtml(machine)} · ${C.escapeHtml(report.shift || '—')}</td><td data-label="Job / Operator">${C.escapeHtml(job.name)} · ${C.escapeHtml(who)}</td><td data-label="Work %" class="${performance.tone}">${percentageLabel(performance.percent)}</td><td data-label="Stop / Reason">${C.escapeHtml(reason)}</td><td data-label="Action / Owner / Due">${C.escapeHtml(action)}</td></tr>`;
+      }).join('') || emptyRow(5, 'சேவ் ஆன பதிவுகளில் கவனிக்க வேண்டிய நிறுத்தமோ குறைந்த உற்பத்தியோ இல்லை.');
+    }
     const balance = $('dailyBalanceRows');
     if (balance) {
       const moneyOrBlank = n => n == null ? '—' : C.money(n);

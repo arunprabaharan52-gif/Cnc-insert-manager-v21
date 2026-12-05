@@ -683,7 +683,16 @@
     normalized.setupMinutes = number(raw.setupMinutes);
     normalized.scrapMinutes = number(raw.scrapMinutes);
     normalized.scrapReason = text(raw.scrapReason, 200);
-    normalized.runMinutes = Math.max(0, normalized.activeMinutes - normalized.recordedBreakMinutes - normalized.setupMinutes - normalized.scrapMinutes);
+    normalized.exceptionNotesV1 = raw.exceptionNotesV1 === true;
+    normalized.downtimeMinutes = number(raw.downtimeMinutes);
+    normalized.downtimeReason = text(raw.downtimeReason, 200);
+    normalized.performanceReason = text(raw.performanceReason, 200);
+    normalized.correctiveAction = text(raw.correctiveAction, 200);
+    normalized.actionOwner = text(raw.actionOwner, 100);
+    normalized.actionDueDate = text(raw.actionDueDate, 10);
+    // Keep downtime in the performance denominator: it must not disguise missed production.
+    normalized.plannedRunMinutes = Math.max(0, normalized.activeMinutes - normalized.recordedBreakMinutes - normalized.setupMinutes - normalized.scrapMinutes);
+    normalized.runMinutes = Math.max(0, normalized.plannedRunMinutes - normalized.downtimeMinutes);
     normalized.status = jobProcessStatus(normalized);
     return normalized;
   }
@@ -777,6 +786,15 @@
       if (job.recordedBreakMinutes + job.setupMinutes + job.scrapMinutes > job.activeMinutes)
         errors.push(`${label}: Break, Setup and Scrap cannot exceed the job time.`);
       if (job.scrapMinutes > 10 && !job.scrapReason) errors.push(`${label}: Scrap handling over 10 minutes needs a reason.`);
+      if (!whole(job.downtimeMinutes) || job.downtimeMinutes > job.plannedRunMinutes)
+        errors.push(`${label}: Machine stop minutes must be between zero and the remaining job minutes.`);
+      if (job.downtimeMinutes > 0 && !job.downtimeReason)
+        errors.push(`${label}: Machine stop காரணம் தேவை.`);
+      if (job.actionDueDate && !validIsoDate(job.actionDueDate))
+        errors.push(`${label}: Corrective action due date is invalid.`);
+      const performance = jobPerformance(job, report.machine);
+      if (job.exceptionNotesV1 && performance.needsAction && ((!job.performanceReason && !job.downtimeReason) || !job.correctiveAction))
+        errors.push(`${label}: ${performance.percent.toFixed(1)}% — காரணமும் அடுத்த நடவடிக்கையும் தேவை.`);
 
       if (job.good + job.rejected !== job.actual) errors.push(`Job ${index + 1}: good + rejected must equal actual quantity.`);
       if (!whole(job.coolantCount) || !whole(job.oilCount)) errors.push(`Job ${index + 1}: coolant and oil counts must be whole numbers.`);
@@ -792,12 +810,20 @@
     return { ok: errors.length === 0, errors, value: report };
   }
 
+  function jobPerformance(raw, fallbackMachine = '') {
+    const job = normalizeJob(raw);
+    const cycle = jobMachineCycle(job, job.workMachine || fallbackMachine);
+    const target = cycle > 0 ? job.plannedRunMinutes / cycle : 0;
+    const percent = target > 0 ? Math.round((job.actual / target) * 1000) / 10 : null;
+    return { target, percent, needsAction: percent != null && percent <= 90,
+      tone: percent == null ? 'muted' : percent < 80 ? 'badtxt' : percent <= 90 ? 'warn' : 'goodtxt' };
+  }
+
   function reportTotals(report = {}) {
     const jobs = asArray(report.jobs).map(normalizeJob);
     const timeline = workTimeline(jobs);
     const totals = jobs.reduce((sum, job) => {
-      const machineCycle = jobMachineCycle(job, job.workMachine || text(report.machine, 40).toUpperCase());
-      const target = machineCycle > 0 ? job.runMinutes / machineCycle : 0;
+      const target = jobPerformance(job, report.machine).target;
       sum.target += target;
       sum.actual += job.actual;
       sum.good += job.good;
@@ -937,6 +963,6 @@
     validateReturnRequest, lifeMetrics, parse12HourTime, format12HourTime, routeLabel,
     sideFields, jobProcessStatus, jobSideSummary, normalizePart, normalizeInsertUsage,
     normalizeJob, jobMachineCycle, jobPartSummary, jobRateAnalysis, workTimeline, validateDailyReport,
-    reportTotals, dailyJobBalance, shopFloorSummary, parseVoiceCommand, edgePerformanceRecords, edgePerformanceSummary, csvCell
+    reportTotals, jobPerformance, dailyJobBalance, shopFloorSummary, parseVoiceCommand, edgePerformanceRecords, edgePerformanceSummary, csvCell
   });
 });
