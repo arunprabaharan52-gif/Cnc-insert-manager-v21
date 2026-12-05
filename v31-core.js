@@ -679,6 +679,11 @@
       while (end <= start) end += 1440;
       if (end - start < 1440) normalized.activeMinutes = end - start;
     }
+    normalized.recordedBreakMinutes = number(raw.recordedBreakMinutes);
+    normalized.setupMinutes = number(raw.setupMinutes);
+    normalized.scrapMinutes = number(raw.scrapMinutes);
+    normalized.scrapReason = text(raw.scrapReason, 200);
+    normalized.runMinutes = Math.max(0, normalized.activeMinutes - normalized.recordedBreakMinutes - normalized.setupMinutes - normalized.scrapMinutes);
     normalized.status = jobProcessStatus(normalized);
     return normalized;
   }
@@ -767,6 +772,12 @@
       if (job.workMachine && !job.parts.some(part => part.machine === job.workMachine)) errors.push(`${label}: primary machine இந்த Job Part / Side-ல் இருக்க வேண்டும்.`);
       if (!whole(job.actual) || !whole(job.good) || !whole(job.rejected)) errors.push(`Job ${index + 1}: quantities must be whole numbers.`);
       if (!(job.activeMinutes > 0)) errors.push(`Job ${index + 1}: active minutes must be greater than zero.`);
+      if (![job.recordedBreakMinutes, job.setupMinutes, job.scrapMinutes].every(whole))
+        errors.push(`${label}: Break, Setup, Scrap minutes must be whole numbers, zero or more.`);
+      if (job.recordedBreakMinutes + job.setupMinutes + job.scrapMinutes > job.activeMinutes)
+        errors.push(`${label}: Break, Setup and Scrap cannot exceed the job time.`);
+      if (job.scrapMinutes > 10 && !job.scrapReason) errors.push(`${label}: Scrap handling over 10 minutes needs a reason.`);
+
       if (job.good + job.rejected !== job.actual) errors.push(`Job ${index + 1}: good + rejected must equal actual quantity.`);
       if (!whole(job.coolantCount) || !whole(job.oilCount)) errors.push(`Job ${index + 1}: coolant and oil counts must be whole numbers.`);
       if (!sideFields(job).some(side => side.route !== 'NONE')) errors.push(`Job ${index + 1}: configure at least one Side 1–4 routing process.`);
@@ -786,12 +797,13 @@
     const timeline = workTimeline(jobs);
     const totals = jobs.reduce((sum, job) => {
       const machineCycle = jobMachineCycle(job, job.workMachine || text(report.machine, 40).toUpperCase());
-      const target = machineCycle > 0 ? job.activeMinutes / machineCycle : 0;
+      const target = machineCycle > 0 ? job.runMinutes / machineCycle : 0;
       sum.target += target;
       sum.actual += job.actual;
       sum.good += job.good;
       sum.rejected += job.rejected;
       sum.machineActiveMinutes += job.activeMinutes;
+      sum.machineCuttingMinutes += job.runMinutes;
       sum.coolantCount += job.coolantCount;
       sum.oilCount += job.oilCount;
       sum.completedJobs += job.status === 'JOB COMPLETE' ? 1 : 0;
@@ -799,7 +811,7 @@
       sum.linkedInserts += job.insertUsages.length;
       const rate = jobRateAnalysis(job, report.machineRates); sum.todayRevenue += rate.todayRevenue; sum.todayCostMin += rate.todayCostMin; sum.todayCostMax += rate.todayCostMax; sum.profitableJobs += rate.rateStatus === 'PROFIT' ? 1 : 0; sum.borderlineJobs += rate.rateStatus === 'BORDERLINE' ? 1 : 0; sum.notSuitableJobs += rate.rateStatus === 'NOT SUITABLE' ? 1 : 0; sum.rateIncompleteJobs += ['RATE NOT SET', 'CYCLE NOT SET', 'QUOTE NOT SET'].includes(rate.rateStatus) ? 1 : 0;
       return sum;
-    }, { target: 0, actual: 0, good: 0, rejected: 0, netActiveMinutes: 0, machineActiveMinutes: 0, coolantCount: 0, oilCount: 0, completedJobs: 0, partOperations: 0, linkedInserts: 0, todayRevenue: 0, todayCostMin: 0, todayCostMax: 0, profitableJobs: 0, borderlineJobs: 0, notSuitableJobs: 0, rateIncompleteJobs: 0 });
+    }, { target: 0, actual: 0, good: 0, rejected: 0, netActiveMinutes: 0, machineActiveMinutes: 0, machineCuttingMinutes: 0, coolantCount: 0, oilCount: 0, completedJobs: 0, partOperations: 0, linkedInserts: 0, todayRevenue: 0, todayCostMin: 0, todayCostMax: 0, profitableJobs: 0, borderlineJobs: 0, notSuitableJobs: 0, rateIncompleteJobs: 0 });
     totals.netActiveMinutes = timeline.ok ? timeline.netActiveMinutes : totals.machineActiveMinutes;
     totals.activeMinutes = totals.netActiveMinutes;
     totals.presenceMinutes = timeline.ok ? timeline.presenceMinutes : totals.netActiveMinutes;
@@ -809,6 +821,40 @@
     totals.labourCostPerGood = totals.good > 0 ? totals.dailySalary / totals.good : null;
     totals.estimatedMarginMin = totals.todayRevenue - totals.todayCostMax; totals.estimatedMarginMax = totals.todayRevenue - totals.todayCostMin;
     return totals;
+  }
+
+  function dailyJobBalance(raw, rates, fallbackMachine = '') {
+    const job = normalizeJob(raw);
+    const codes = [...new Set(job.parts.map(part => part.machine).filter(Boolean))];
+    const machine = job.workMachine || fallbackMachine || codes[0] || '';
+    const rate = normalizeMachineRate(rates?.[safeKey(machine)] || rates?.[machine] || {}, machine);
+    // Rejected components are not valued as good output. Do not substitute a
+    // guessed quote or allocate one reported duration across several machines.
+    const value = job.parts.length && job.parts.every(part => part.sideRate > 0)
+      ? job.good * job.parts.reduce((sum, part) => sum + part.sideRate, 0) : null;
+    const machineCost = codes.length === 1 && codes[0] === machine &&
+      job.activeMinutes > 0 && rate.minPerMinute > 0 && rate.maxPerMinute >= rate.minPerMinute
+      ? (job.runMinutes + job.setupMinutes) * rate.maxPerMinute : null;
+    const rounded = v => Math.round((v + Number.EPSILON) * 100) / 100;
+    const balance = value == null || machineCost == null ? null : rounded(value - machineCost);
+    return { job: job.name, machine, good: job.good, rejected: job.rejected, minutes: job.activeMinutes,
+      value: value == null ? null : rounded(value), machineCost: machineCost == null ? null : rounded(machineCost),
+      balance, percent: balance == null || !value ? null : balance / value * 100 };
+  }
+
+  function shopFloorSummary(rawBatches) {
+    const groups = new Map(MACHINES.map(machine => [machine.code, []]));
+    for (const raw of objectValues(rawBatches || {})) {
+      const batch = normalizeProductionBatch(raw);
+      if (!batch.active || batch.dispatchReady || !batch.batchId) continue;
+      const operation = activeBatchOperation(batch);
+      if (!operation || !groups.has(operation.machine)) continue;
+      const status = batch.hold ? 'ON HOLD' : operation.state === 'RUNNING' ? 'RUNNING' : 'PENDING';
+      groups.get(operation.machine).push({ id: batch.batchId, job: batch.jobName, side: operation.number,
+        status, remaining: Math.max(0, batch.targetQty - operation.completedQty) });
+    }
+    return [...groups].map(([machine, batches]) => ({ machine, batches: batches.sort((a, b) =>
+      Number(b.status === 'RUNNING') - Number(a.status === 'RUNNING') || a.id.localeCompare(b.id)) }));
   }
 
   function parseVoiceCommand(transcript) {
@@ -891,6 +937,6 @@
     validateReturnRequest, lifeMetrics, parse12HourTime, format12HourTime, routeLabel,
     sideFields, jobProcessStatus, jobSideSummary, normalizePart, normalizeInsertUsage,
     normalizeJob, jobMachineCycle, jobPartSummary, jobRateAnalysis, workTimeline, validateDailyReport,
-    reportTotals, parseVoiceCommand, edgePerformanceRecords, edgePerformanceSummary, csvCell
+    reportTotals, dailyJobBalance, shopFloorSummary, parseVoiceCommand, edgePerformanceRecords, edgePerformanceSummary, csvCell
   });
 });

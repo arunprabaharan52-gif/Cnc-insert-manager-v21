@@ -33,7 +33,7 @@ test('authorized Operator submits; backend checks and saves; Admin and Operator 
   const submission = (requestId, count, batchId = 'batch1') => {
     const checked = core.validateDailyReport({date,operatorCode:'B2',machine:'CNC-2',shift:'B',dailySalary:600,jobs:[{
       number:1,name:'Trusted Job',batchId,workMachine:'CNC-2',inTime:'11',inPeriod:'PM',outTime:'1.30',outPeriod:'AM',
-      actual:count,good:count,rejected:0,side1Route:'CNC',parts:[{number:1,partNo:'SAMPLE',machine:'CNC-2',side:'SIDE-1',cycleMinutes:5,rpm:1200}]
+      actual:count,good:count,rejected:0,recordedBreakMinutes:10,setupMinutes:8,scrapMinutes:7,side1Route:'CNC',parts:[{number:1,partNo:'SAMPLE',machine:'CNC-2',side:'SIDE-1',cycleMinutes:5,rpm:1200}]
     }]});
     assert.equal(checked.ok,true,checked.errors.join(' '));
     return {...checked.value, ownerUid:'operator', requestId, status:'PENDING', requestedAt:serverTimestamp()};
@@ -78,6 +78,8 @@ test('authorized Operator submits; backend checks and saves; Admin and Operator 
     const operatorReport = (await get(ref(op,`cncManager/${privateView}`))).val();
     assert.equal(adminReport.dailySalary,600);
     assert.equal(adminReport.jobs[0].activeMinutes,150);
+    assert.equal(adminReport.jobs[0].runMinutes,125);
+    assert.equal(operatorReport.jobs[0].recordedBreakMinutes,10);
     assert.equal(adminReport.jobs[0].parts[0].estimatedCycleMinutes,4);
     assert.equal(operatorReport.dailySalary,undefined);
     assert.equal(operatorReport.jobs[0].actual,100);

@@ -403,6 +403,24 @@
     return `<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true" focusable="false">${grid}<line class="chart-axis-line" x1="${left}" y1="${top + plotHeight}" x2="${width - right}" y2="${top + plotHeight}"></line>${columns}${target}</svg>`;
   }
 
+  function renderProductionOverview(reports) {
+    const status = $('shopFloorToday');
+    if (status) status.innerHTML = C.shopFloorSummary(state.batches).map(row => {
+      const cards = row.batches.map(batch => `<div><b>${C.escapeHtml(batch.job || batch.id)}</b> · Side ${batch.side} · ${badge(batch.status)} · மீதி ${batch.remaining}</div>`).join('');
+      return `<div class="notice"><b>${C.escapeHtml(row.machine)}</b>${cards || '<div class="muted">Job நிலை பதிவு இல்லை</div>'}</div>`;
+    }).join('');
+    const balance = $('dailyBalanceRows');
+    if (balance) {
+      const moneyOrBlank = n => n == null ? '—' : C.money(n);
+      const rows = reports.flatMap(report => C.asArray(report.jobs).map(job =>
+        C.dailyJobBalance(job, state.settings?.machineRates || {}, report.machine)));
+      balance.innerHTML = rows.map(row => {
+        const tone = row.balance == null ? 'muted' : row.balance < 0 ? 'badtxt' : row.balance > 0 ? 'goodtxt' : '';
+        return `<tr><td data-label="Job / Machine">${C.escapeHtml(row.job)} · ${C.escapeHtml(row.machine)}</td><td data-label="Good / Reject">${row.good} / ${row.rejected}</td><td data-label="Production value">${moneyOrBlank(row.value)}</td><td data-label="Machine cost">${moneyOrBlank(row.machineCost)}</td><td data-label="Balance ₹" class="${tone}">${moneyOrBlank(row.balance)}</td><td data-label="Balance %" class="${tone}">${row.percent == null ? '—' : row.percent.toFixed(2) + '%'}</td></tr>`;
+      }).join('') || emptyRow(6, 'இந்தத் தேதிக்கு சேவ் ஆன ரிப்போர்ட் இல்லை.');
+    }
+  }
+
   function renderDashboard() {
     const date = $('dashDate').value || C.today();
     const profile = C.normalizeCompanyProfile(state.settings?.companyProfile || {}); const all = allReports(); const ratedReports = all.map(reportForRateMath); const reports = all.filter(row => row.date === date);
@@ -449,6 +467,7 @@
       const user = userFor(row.ownerUid); return `<tr><td>${C.escapeHtml(user.displayName || row.operatorCode || row.ownerUid)}</td><td>${C.escapeHtml(row.machine)}</td><td>${C.escapeHtml(row.sku)}</td><td>${badge(row.status)}</td><td>${stamp(row.issuedAt)}</td></tr>`;
     }).join('') || emptyRow(5, 'No open issues.');
     $('dashReportRows').innerHTML = reportTableRows(reports, true);
+    renderProductionOverview(reports);
   }
 
   function reportTableRows(reports, compact = false) {

@@ -13,10 +13,10 @@
   <script defer src="https://www.gstatic.com/firebasejs/12.18.0/firebase-database-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/12.18.0/firebase-storage-compat.js"></script>
   <script defer src="./firebase-config.js?v=37.4"></script>
-  <script defer src="./v31-core.js?v=38-shift1"></script>
+  <script defer src="./v31-core.js?v=38-daily2"></script>
   <script defer src="./access-control.js?v=37.4"></script>
   <script defer src="./erp/planning.js?v=38-plan1"></script>
-  <script defer src="./admin-app.js?v=38-plan1"></script>
+  <script defer src="./admin-app.js?v=38-daily2"></script>
 </head>
 <body class="cnc-auth-pending">
 <div id="appLoading" class="loading-bar" aria-hidden="true"></div>
@@ -58,6 +58,16 @@
       <div class="card"><h3>Shift &amp; Operator Performance</h3><p class="muted">Percentage = selected-date Actual output ÷ Target output. Submitted counts people, not reports. Current roster is shown separately.</p><div id="shiftPerformance" class="shift-performance"></div></div>
     </div>
     <div class="card section-space"><h3>Operator percentage — selected date</h3><div class="table-wrap"><table><thead><tr><th>Operator</th><th>Code</th><th>Shift</th><th>Target</th><th>Actual</th><th>Percentage</th><th>Used Insert Qty</th><th>Used Insert Value</th></tr></thead><tbody id="operatorPerformanceRows"></tbody></table></div></div>
+    <div class="card section-space">
+      <h3>Machine / Job Status</h3>
+      <p class="muted">பதிவு செய்யப்பட்ட Job நிலை. மெஷின் சென்சார் தரவு அல்ல.</p>
+      <div id="shopFloorToday" class="grid two"></div>
+    </div>
+    <div class="card section-space">
+      <h3>Today's Production Balance</h3>
+      <p class="muted">நல்ல பீஸ்களின் உற்பத்தி மதிப்பிலிருந்து, (உற்பத்தி + setup நேரம்) × அதிகபட்ச machine rate கழித்த மதிப்பீடு. இது invoice turnover அல்லது இறுதி லாபம் அல்ல; material, insert மற்றும் tooling செலவுகள் இதில் சேரவில்லை.</p>
+      <div class="table-wrap"><table class="mobile-cards"><thead><tr><th>Job / Machine</th><th>Good / Reject</th><th>Production value</th><th>Machine cost</th><th>Balance ₹</th><th>Balance %</th></tr></thead><tbody id="dailyBalanceRows"></tbody></table></div>
+    </div>
     <div id="dashboardSecondaryKpis" class="grid section-space"></div>
     <div class="grid two section-space no-print">
       <form id="companyProfileForm" class="card" novalidate>
