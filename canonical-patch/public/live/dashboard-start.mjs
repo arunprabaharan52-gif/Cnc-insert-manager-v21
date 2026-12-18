@@ -1,4 +1,4 @@
-import {productionRows,renderProductionFollowUp,followUpChange,todayIST} from './production-follow-up.mjs?v=stage-qc2';
+import {productionRows,renderProductionFollowUp,followUpChange,todayIST} from './production-follow-up.mjs?v=job-flow1';
 import {queueKey,queueSlots,machineOrder} from './machine-planning-queue.mjs?v=machine-queue1';
 import {mountERPAssistant} from './erp-assistant.mjs';
 import {gaugeDcDocument,printGaugeNode} from './gauge-job-register.mjs';

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {productionRows} from '../public/live/production-follow-up.mjs';
+import {jobFlow,productionRows} from '../public/live/production-follow-up.mjs';
 
 const core={
   asArray(value){return Array.isArray(value)?value:Object.values(value||{});},
@@ -30,4 +30,32 @@ test('Pending canonical work orders remain visible before allocation',()=>{
   assert.equal(rows.length,1);
   assert.equal(rows[0].display,'Allocation Pending');
   assert.equal(rows[0].qty,49);
+});
+
+test('Job flow shows the running side and mandatory finishing sequence',()=>{
+  const state={
+    workOrders:{order1:{batchId:'BATCH_GOOD',routingState:'READY'}},
+    productionBatches:{BATCH_GOOD:{active:true,jobName:'FLOW',targetQty:10,operations:[
+      {number:1,machine:'CNC-1',state:'COMPLETE'},{number:2,machine:'CNC-2',state:'PENDING'}
+    ]}},
+    productionFollowUp:{BATCH_GOOD:{0:{configured:true,punch:true,done:{}}}}
+  };
+  const [row]=productionRows(core,state,[{batchId:'BATCH_GOOD',routeIndex:1,machine:'CNC-2',liveRun:{startedAt:1}}]);
+  assert.deepEqual(row.extras.map(x=>x.key),['clean','punch','qc','oil','packing']);
+  const flow=jobFlow(row);
+  assert.equal(flow.find(x=>x.key==='side-2').state,'active');
+  assert.equal(flow.find(x=>x.key==='clean').state,'waiting');
+  assert.equal(flow.at(-1).key,'dispatch');
+});
+
+test('Packing is the final required stage before Dispatch Ready',()=>{
+  const state={
+    workOrders:{order1:{batchId:'BATCH_GOOD',routingState:'READY'}},
+    productionBatches:{BATCH_GOOD:{active:true,jobName:'FLOW',targetQty:10,operations:[{number:1,machine:'CNC-1',state:'COMPLETE'}]}},
+    productionFollowUp:{BATCH_GOOD:{0:{configured:true,done:{clean:{at:1},qc:{at:2},oil:{at:3}}}}}
+  };
+  const [row]=productionRows(core,state,[]);
+  assert.equal(row.next.key,'packing');
+  assert.equal(row.ready,false);
+  assert.equal(jobFlow(row).find(x=>x.key==='packing').state,'active');
 });

@@ -10,15 +10,20 @@ export function qcWeek(day,offset=0){
   return {start:monday,end:shiftDay(monday,6),slots:[['Tuesday',1],['Wednesday',2],['Saturday',5]].map(([label,n])=>({label,day:shiftDay(monday,n)}))};
 }
 const dateText=s=>dayOK(s)?new Date(s+'T12:00:00Z').toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short'}):'';
-export const labels={vmc:'VMC',punch:'Punching',engrave:'Engraving',clean:'Cleaning',qc:'QC Inspection',oil:'Oiling'};
+export const labels={vmc:'VMC',clean:'Cleaning',punch:'Punching',engrave:'Engraving',qc:'QC Inspection',oil:'Oiling',packing:'Packing'};
 const optional=['vmc','punch','engrave'];
+const finishOrder=['vmc','clean','punch','engrave','qc','oil','packing'];
 const machines=['CNC-1','CNC-2','CNC-3','CNC-4','CNC-5','VMC-1','VTL-1'];
 const isoTime=n=>Number.isFinite(n)?new Date(n).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'';
 export function productionRows(C,state,planning=[]){
   const byBatch=new Map();
+  const machineQueue=new Map();
   for(const row of planning){
     if(!byBatch.has(row.batchId)) byBatch.set(row.batchId,new Map());
     byBatch.get(row.batchId).set(row.routeIndex,row);
+    if(row.machine&&!row.liveRun&&!row.deferred&&!['COMPLETE','QUANTITY RECORDED · VERIFY PENDING'].includes(row.automaticStatus)){
+      const count=(machineQueue.get(row.machine)||0)+1;machineQueue.set(row.machine,count);row.followUpQueue=count;
+    }
   }
   const rows=[],linked=new Set();
   // Production Follow-up is a Job Control view. Old/demo productionBatches may
@@ -37,15 +42,17 @@ export function productionRows(C,state,planning=[]){
     const stages=(C.asArray(raw.operations).length?b.operations:[]).map((op,i)=>{
       const p=byBatch.get(id)?.get(i);
       const complete=op.state==='COMPLETE';
+      const queue=p?.dashboardNext||p?.followUpQueue===1?'Next Job':p?.followUpQueue>1?'Queue '+p.followUpQueue:'';
       return { label:'Side '+op.number+' · '+(op.machine||'Machine not allocated'),machine:op.machine,
-        side:op.number,complete,status:complete?'Done':p?.liveRun?'Running':p?.status||'Pending',planning:p};
+        side:op.number,complete,status:complete?'Done':p?.liveRun?'Running':queue||p?.status||'Pending',planning:p,queuePosition:p?.followUpQueue||0};
     }).sort((a,b)=>a.side-b.side);
     const allMachining=stages.length>0&&stages.every(x=>x.complete);
     const running=stages.filter(x=>x.status==='Running');
     const open=stages.filter(x=>!x.complete).slice(0,1);
     const vmcRoute=stages.some(x=>x.machine?.startsWith('VMC'));
     const activeOptions=optional.filter(k=>record[k]===true&&(k!=='vmc'||!vmcRoute));
-    const extras=[...activeOptions,'clean','qc','oil'].map(key=>({key,label:labels[key],
+    const finishKeys=finishOrder.filter(k=>!optional.includes(k)||activeOptions.includes(k));
+    const extras=finishKeys.map(key=>({key,label:labels[key],
       complete:allMachining&&Boolean(record.done?.[key]),at:record.done?.[key]?.at}));
     const legacyReady=b.dispatchReady&&allMachining&&b.inspectionComplete&&b.oilingComplete&&b.packingComplete;
     const routeSet=record.configured===true;
@@ -66,6 +73,22 @@ export function productionRows(C,state,planning=[]){
   }
   return rows.sort((a,b)=>Number(b.readyQC)-Number(a.readyQC)||Number(b.running.length>0)-Number(a.running.length>0)||
     Number(a.ready)-Number(b.ready)||a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
+}
+
+export function jobFlow(row){
+  const flow=[{key:'entry',short:'JOB',label:'Job Entry',state:'done'}];
+  const allocated=Array.isArray(row?.stages)&&row.stages.length>0;
+  flow.push({key:'planning',short:'PLAN',label:allocated?'Planning':'Plan / Allocate',state:allocated?'done':'active'});
+  for(const step of row?.stages||[]){
+    const active=!step.complete&&(step.status==='Running'||step.status==='Next Job'||/^Queue /.test(step.status));
+    flow.push({key:'side-'+step.side,short:'S'+step.side,label:step.label,state:step.complete?'done':active?'active':'waiting',detail:step.status});
+  }
+  for(const step of row?.extras||[]){
+    const short={vmc:'VMC',clean:'CLN',punch:'PNC',engrave:'ENG',qc:'QC',oil:'OIL',packing:'PACK'}[step.key]||step.key.toUpperCase();
+    flow.push({key:step.key,short,label:step.label,state:step.complete?'done':row.next?.key===step.key?'active':'waiting',detail:step.complete?'Done':row.next?.key===step.key?'Now':'Waiting'});
+  }
+  flow.push({key:'dispatch',short:'DSP',label:'Dispatch Ready',state:row?.ready?'done':'waiting'});
+  return flow;
 }
 
 export function followUpChange(row,action,uid,timestamp,today){
@@ -113,6 +136,15 @@ export function renderProductionFollowUp(host,{rows,state,storeReady,save,openJo
     finally{state.busy=false;if(host.contains(wrap))refresh();else if(host.querySelector('.sru-follow-feedback'))host.querySelector('.sru-follow-feedback').textContent=state.feedback;}
   };
   const statusBadge=(str,ready=false)=>el('span',str,'sru-follow-status'+(ready?' is-ready':''));
+  const flowView=row=>{
+    const box=el('div',null,'sru-job-flow');box.setAttribute('aria-label','Job flow for '+(row.name||'Job'));
+    for(const step of jobFlow(row)){
+      const node=el('div',null,'sru-flow-step is-'+step.state);node.setAttribute('data-stage',step.key);
+      const dot=el('span',step.state==='done'?'✓':step.short,'sru-flow-dot');
+      node.append(dot,el('strong',step.label),el('small',step.detail||(step.state==='done'?'Done':step.state==='active'?'Current':'Waiting')));box.append(node);
+    }
+    return box;
+  };
   const weekend=qcWeek(today,state.week||0);
   function datePicker(row,box){
     if(!row.editable||row.ready||row.record?.done?.qc||!storeReady)return;
@@ -128,7 +160,7 @@ export function renderProductionFollowUp(host,{rows,state,storeReady,save,openJo
   function card(row,weekView=false){
     const a=el('article',null,'sru-follow-job');
     a.append(el('h3',row.name||'Job'),el('p',[row.company,'PO '+(row.po||'—'),row.qty?row.qty+' pcs':''].filter(Boolean).join(' · '),'sru-follow-meta'),
-      statusBadge(row.display,row.ready||row.readyQC));
+      statusBadge(row.display,row.ready||row.readyQC),flowView(row));
     if(row.current&&!row.allMachining)a.append(el('p',(row.running.length?'Now: ':'Next: ')+row.current,'sru-follow-meta'));
     if(row.eta)a.append(el('p','Current stage estimate: '+row.eta,'sru-follow-meta'));
     if(row.qcDate)a.append(el('p','QC plan: '+dateText(row.qcDate)+(row.record?.done?.qc?' · completed':row.readyQC?' · ready':' · not ready'),'sru-follow-meta'));
@@ -154,7 +186,7 @@ export function renderProductionFollowUp(host,{rows,state,storeReady,save,openJo
           const input=el('input');input.type='checkbox';input.checked=row.record?.[k]===true;fields[k]=input;
           const label=el('label');label.append(input,d.createTextNode(' '+labels[k]));config.append(label);
         }
-        config.append(el('small','Cleaning, QC and Oiling are included.'));
+        config.append(el('small','Cleaning, QC, Oiling and Packing are included.'));
         config.append(button('Save finishing route',()=>run(row,{kind:'route',...Object.fromEntries(Object.entries(fields).map(([k,input])=>[k,input.checked]))})));
         details.append(config);
       }
