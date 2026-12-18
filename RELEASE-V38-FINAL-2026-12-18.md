@@ -1,28 +1,24 @@
 # SRU ERP V38 Final Release Candidate — 2026-12-18
 
-Canonical artifact: `releases/SRU_V38_Production_Follow_Up.zip`
+Canonical artifact: `releases/SRU_V38_FINAL_CANONICAL_JOB_FIX.zip`
 
-SHA-256: `ebda136480f953824f87741388705ca1000a64ef306b55648a5c16a529574dcb`
-Size: 4,623,707 bytes
+SHA-256: `e3c7ee1bc34290cde6b8ffd7010a1dc7848e36fcbe163500ce6638e7bfad4b69`
 
-## Included cumulative update
+## Final acceptance fix
 
-- Existing V38 Admin, Operator, Dashboard, Job Control, Planning, Insert/Edge, Gauge and Job File modules.
-- Production Follow-up with Side/Machine stages.
-- Optional VMC, Punching and Engraving route.
-- Mandatory Cleaning, QC and Oiling sequence.
-- Weekly QC Plan for Tuesday, Wednesday and Saturday.
-- Guarded Firebase Hosting/Rules deployment script with baseline, preview, hash and rollback checks.
+Production Follow-up now displays only batches linked to the current canonical Job Control work order. Stale/demo Firebase batches are preserved for audit but cannot appear as duplicate live Jobs or receive stage updates from this screen.
 
 ## Verification evidence
 
-- Package release log: 99 tests, 99 pass, 0 fail.
-- Candidate asset manifest: SHA-256 check passed.
-- Local syntax validation: 97 JavaScript/MJS files passed `node --check`.
-- HTML parser validation: 10 HTML files passed.
-- Public files inspected: 136.
-- Live public shell observed at https://sru-erp-v38.web.app/ with V38 navigation and Firebase Auth protection.
+- Original cumulative release evidence: 99 tests passed.
+- Canonical work-order filter: 2 focused tests passed.
+- 97 JavaScript/MJS files passed syntax validation.
+- 10 HTML files passed parser validation.
+- Candidate asset SHA-256 manifest passed.
+- Hosting differential guard passed for exactly three changed files.
+- ZIP integrity passed.
+- Authenticated live Admin acceptance confirmed Job Control, machine planning, Production Follow-up, Weekly QC Plan, Insert, Gauge Master, Job File, Admin Tasks and Daily Report Review.
 
-## Release rule
+## Deployment
 
-Do not edit the ZIP. Deploy the exact artifact using the included guarded script from an authorized Google Cloud Shell. Complete authenticated Owner/Admin/Operator acceptance after deployment.
+Use the guarded script inside the ZIP. It accepts only the current Production Follow-up live baseline, verifies preview hashes, database rules, complete Hosting file differences, and final live hashes.
