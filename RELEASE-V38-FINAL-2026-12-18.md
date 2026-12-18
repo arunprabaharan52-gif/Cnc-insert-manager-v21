@@ -1,24 +1,26 @@
-# SRU ERP V38 Final Release Candidate — 2026-12-18
+# SRU ERP V38 — Final Canonical Patch (2026-12-18)
 
-Canonical artifact: `releases/SRU_V38_FINAL_CANONICAL_JOB_FIX.zip`
+## Status
 
+- Live cumulative V38 release observed on Firebase Hosting at 18 Dec 2026, 02:15 IST.
+- Authenticated Admin acceptance completed for Dashboard, Job Control, machine planning, Production Follow-up, Weekly QC Plan, Insert, Gauge Master, Job File, Admin Tasks and Daily Report Review.
+- One live data-quality issue was found: stale legacy PLUG-FLOW batches appeared as duplicate follow-up cards.
+- The patch in `canonical-patch/` fixes that display safely without deleting historical Firebase records.
+
+## Correct full package
+
+Library file: `SRU_V38_FINAL_CANONICAL_JOB_FIX.zip`
+Library ID: `libfile_fde3_f-89a9b95d3ed081919ffda1e49d1def95_ac96a4a331c08191af6fedd6ab7b6790`
 SHA-256: `e3c7ee1bc34290cde6b8ffd7010a1dc7848e36fcbe163500ce6638e7bfad4b69`
 
-## Final acceptance fix
+The complete binary package is kept in the private ChatGPT Library. GitHub contains the reviewed text source patch, focused test, manifests and guarded deploy scripts. No truncated binary is retained.
 
-Production Follow-up now displays only batches linked to the current canonical Job Control work order. Stale/demo Firebase batches are preserved for audit but cannot appear as duplicate live Jobs or receive stage updates from this screen.
+## Verification
 
-## Verification evidence
-
-- Original cumulative release evidence: 99 tests passed.
-- Canonical work-order filter: 2 focused tests passed.
-- 97 JavaScript/MJS files passed syntax validation.
-- 10 HTML files passed parser validation.
-- Candidate asset SHA-256 manifest passed.
-- Hosting differential guard passed for exactly three changed files.
-- ZIP integrity passed.
-- Authenticated live Admin acceptance confirmed Job Control, machine planning, Production Follow-up, Weekly QC Plan, Insert, Gauge Master, Job File, Admin Tasks and Daily Report Review.
-
-## Deployment
-
-Use the guarded script inside the ZIP. It accepts only the current Production Follow-up live baseline, verifies preview hashes, database rules, complete Hosting file differences, and final live hashes.
+- Base cumulative evidence: 99 tests passed.
+- Canonical work-order filter: 2/2 focused tests passed.
+- 97 JavaScript/MJS syntax checks passed.
+- 10 HTML parser checks passed.
+- Candidate hash manifest passed.
+- Hosting differential guard passed.
+- ZIP integrity and reconstruction SHA-256 passed.
