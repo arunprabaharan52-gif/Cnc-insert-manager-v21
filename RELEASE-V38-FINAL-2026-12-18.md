@@ -11,9 +11,10 @@
 
 Library file: `SRU_V38_FINAL_CANONICAL_JOB_FIX.zip`
 Library ID: `libfile_fde3_f-89a9b95d3ed081919ffda1e49d1def95_ac96a4a331c08191af6fedd6ab7b6790`
-SHA-256: `e3c7ee1bc34290cde6b8ffd7010a1dc7848e36fcbe163500ce6638e7bfad4b69`
+Library version: `1`
+SHA-256: `ec4a083edf35a13bd3240b8d10808f7e9d26b72747b5e65b3893a2ccacc4ab91`
 
-The complete binary package is kept in the private ChatGPT Library. GitHub contains the reviewed text source patch, focused test, manifests and guarded deploy scripts. No truncated binary is retained.
+The complete binary package is kept in the private ChatGPT Library. GitHub contains the reviewed text source patch, focused test, manifests and guarded deploy scripts.
 
 ## Verification
 
@@ -23,4 +24,4 @@ The complete binary package is kept in the private ChatGPT Library. GitHub conta
 - 10 HTML parser checks passed.
 - Candidate hash manifest passed.
 - Hosting differential guard passed.
-- ZIP integrity and reconstruction SHA-256 passed.
+- ZIP integrity passed.

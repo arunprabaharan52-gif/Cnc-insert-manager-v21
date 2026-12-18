@@ -8,6 +8,6 @@ Production Follow-up now shows only production batches linked to the current can
 The installer adds one Admin-only database rules branch without changing previous rules or existing records.
 
 From authorized Cloud Shell, with this ZIP in your Home folder:
-fix=$(mktemp -d "$HOME/sru-v38-production-follow-up.XXXXXX") && unzip -q "$HOME/SRU_V38_Production_Follow_Up.zip" -d "$fix" && bash "$fix/release-notes/deploy-v38-production-follow-up.sh"
+fix=$(mktemp -d "$HOME/sru-v38-final.XXXXXX") && unzip -q "$HOME/SRU_V38_FINAL_CANONICAL_JOB_FIX.zip" -d "$fix" && bash "$fix/release-notes/deploy-v38-production-follow-up.sh"
 Wait for RULES VERIFIED then LIVE VERIFIED. Do not bypass the release checks.
 Base package evidence: 99 tests passed. Canonical work-order filter: 2 focused tests passed.
