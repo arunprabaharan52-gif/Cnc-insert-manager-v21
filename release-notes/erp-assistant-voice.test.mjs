@@ -1,16 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {answerERP,assistantSpeech,reportSummary} from '../public/live/erp-assistant.mjs';
+import {answerERP,assistantSpeech,insertStockSummary,reportSummary} from '../public/live/erp-assistant.mjs';
 import {inboxPaths,noticeMatchesContext,noticeScope} from '../public/live/shift-notice.mjs';
 
 const model={
   workOrders:[],customers:[],
+  stock:[
+    {sku:'WNMG 080408',brand:'Sandvik',grade:'4325',size:'0.8',remaining:12,min:5},
+    {sku:'CNMG 120408',brand:'Tungaloy',grade:'T9125',size:'0.8',remaining:4,min:5}
+  ],
   assistantApproved:[
     {date:'2026-12-18',shift:'B',name:'Vijay',pending:false,jobs:[{machine:'CNC-1',name:'HUB',target:100,actual:92,good:90,rejected:2}]},
     {date:'2026-12-18',shift:'B',name:'Kumar',pending:false,jobs:[{machine:'CNC-3',name:'PLUG',target:50,actual:45,good:44,rejected:1}]},
     {date:'2026-12-18',shift:'B',name:'Other',pending:false,jobs:[{machine:'VMC-1',name:'VMC JOB',target:20,actual:20,good:20,rejected:0}]}
   ]
 };
+
+test('Tamil insert stock question returns live names and remaining quantities',()=>{
+  const answer=answerERP('இன்றைய தேதியில் இன்செட்டு எவ்வளவு ஸ்டாக் இருக்குது? அதோட பேர் என்ன?',model,{today:'2026-12-19'});
+  assert.equal(answer.kind,'stock');
+  assert.equal(answer.total,16);
+  assert.deepEqual(answer.rows.map(x=>x.quantity),[12,4]);
+  assert.match(assistantSpeech(answer),/WNMG 080408/);
+  assert.match(assistantSpeech(answer),/CNMG 120408/);
+  assert.match(assistantSpeech(answer),/4 பீஸ் Low Stock/);
+  assert.equal(insertStockSummary(model).total,16);
+});
 
 test('Tamil voice-style question resolves yesterday Night Shift five-CNC report',()=>{
   const answer=answerERP('நேற்று நைட் அஞ்சு CNC-ல என்ன production நடந்துச்சு?',model,{today:'2026-12-19'});

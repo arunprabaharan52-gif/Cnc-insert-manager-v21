@@ -1,0 +1,690 @@
+<!doctype html><html data-sru-theme="dashboard"><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>SRU AI ERP V38</title><style>*{box-sizing:border-box}body{margin:0;font:15px system-ui;background:#eef3f8;color:#18334c}header{background:#102e49;color:white;padding:22px}h1{font-size:23px;margin:0}small{color:#64748b}header small{color:#c9d9e8}nav{display:flex;gap:8px;overflow:auto;padding:12px;background:white;position:sticky;top:0;z-index:2}button{border:0;border-radius:7px;background:#174b70;color:white;padding:11px;cursor:pointer;white-space:nowrap}main{max-width:1100px;margin:auto;padding:14px}section{background:white;border:1px solid #d8e2ec;border-radius:12px;padding:16px;margin:12px 0}h2{font-size:20px;margin:0 0 12px}h3{font-size:16px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.tile{padding:12px;border:1px solid #d8e2ec;border-radius:8px}.big{font-size:23px;font-weight:700;display:block}.bar{height:12px;background:#e3eaf1;border-radius:8px;overflow:hidden;margin:5px 0 12px}.bar b{display:block;height:100%;background:#237c91}table{border-collapse:collapse;width:100%;font-size:13px}td,th{text-align:left;padding:10px;border-bottom:1px solid #e1e8ef} .scroll{overflow:auto}input,select{padding:10px;border:1px solid #b6c5d3;border-radius:6px;width:100%;font:inherit}label{display:block;margin:8px 0}.red{color:#b42318}.notice{background:#fff3d6;padding:12px;border-radius:8px}.edge{border-radius:50%;width:70px;height:70px;display:grid;place-content:center;text-align:center;color:white;font-weight:bold}.edges{display:flex;flex-wrap:wrap;gap:10px} .hidden{display:none}svg{max-width:100%} </style><link rel="stylesheet" href="./live/release-finish.css?v=insert-simple3"><link rel="stylesheet" href="./live/navy-gold.css?v=gold-finish2">
+<link rel="stylesheet" href="./live/production-follow-up.css?v=job-flow1"><link rel="stylesheet" href="./live/job-history.css?v=job-save-pdf1"><link rel="stylesheet" href="./live/dashboard-final.css?v=dashboard-simple1"><link rel="stylesheet" href="./live/approved-report-cards.css?v=compact-edge1"><link rel="stylesheet" href="./live/mobile-tools.css?v=mobile1"><script type="module" src="./live/mobile-tools.mjs?v=mobile1"></script><style>@media print{body.gauge-dc-print *{visibility:hidden!important}body.gauge-dc-print #liveDc,body.gauge-dc-print #liveDc *{visibility:visible!important}body.gauge-dc-print #liveDc{position:absolute!important;top:0;left:0;width:100%;background:white;color:#111;padding:12px}body.gauge-dc-print #liveDc button{display:none!important}}</style><style>
+.sru-workspace nav{display:flex;flex-wrap:wrap;gap:.5rem;padding:.25rem 0}
+.sru-workspace nav a{padding:.62rem .8rem;border:1px solid #b99752;border-radius:.65rem;background:#f4f6f9;color:#112d49;text-decoration:none;font-weight:700}
+.sru-workspace nav a[aria-current=page]{background:#112d49;color:#f5d898}
+.admin-task-heading{display:flex;justify-content:space-between;align-items:start;gap:1rem}.admin-task-heading p{margin:.35rem 0;color:#526779}.admin-task-heading>span{font-size:.75rem;background:#edf2f7;padding:.4rem .55rem;border-radius:999px;color:#526779}.admin-task-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:.75rem;margin-top:1rem}.admin-task-card{display:grid;grid-template-columns:1fr auto;gap:.35rem .65rem;align-items:start;border:1px solid #cbd7e3;border-left:5px solid #2b6690;border-radius:.8rem;padding:.85rem;text-decoration:none;color:#17324a;background:#fff;min-height:132px}.admin-task-card.urgent{border-left-color:#b77905;background:#fffaf0}.admin-task-card span{font-weight:800}.admin-task-card>b{background:#173350;color:#f7d588;border-radius:999px;padding:.2rem .5rem;font-size:.75rem}.admin-task-card small{grid-column:1/-1;color:#526779;line-height:1.35}.admin-task-card i{grid-column:1/-1;font-style:normal;font-weight:700;color:#175c89;align-self:end}.admin-setup{margin-top:1rem;border-top:1px solid #d8e2ec;padding-top:.8rem}.admin-task-back{display:inline-block;padding:.5rem .7rem;border-radius:.55rem;background:#eef3f8;color:#173350;text-decoration:none;font-weight:700}.admin-task-focus>h2{margin-bottom:.25rem}
+</style><style>
+.stock-pair strong{margin:.22rem 0}.stock-pair b{font-size:1.05rem}.stock-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.dash-chart-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-top:16px}
+.dash-chart-grid>div{min-width:0;border:1px solid #d8e2ec;border-radius:10px;padding:12px}
+.dash-trend-row{display:grid;grid-template-columns:4.1rem minmax(25px,1fr) minmax(4.2rem,auto);align-items:center;gap:.45rem;padding:.25rem 0;font-size:.82rem}
+.dash-track{height:.55rem;border-radius:.3rem;background:#e3eaf2;overflow:hidden}.dash-track i{height:100%;display:block;background:#af8d45;border-radius:.3rem}
+.dash-trend-row b{text-align:right}
+.job-control-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem;margin:.5rem 0 1rem}.job-control-steps.portal-steps{grid-template-columns:repeat(3,minmax(0,1fr))}.job-control-steps button{padding:.75rem .35rem;border:1px solid #d8e2ec;border-radius:.55rem;background:#eef3f8;color:#18334c;text-align:center;font-size:.82rem;font-weight:700;white-space:normal}.job-control-steps button:first-child{background:#112d49;color:#f5d898}
+.planning-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:.75rem}.planning-card{border:1px solid #d8e2ec;border-radius:.75rem;padding:.85rem}.planning-card h3{margin:.1rem 0}.planning-card p{margin:.4rem 0}.planning-card [data-state=RUNNING]{color:#16754a}.planning-card [data-state="PENDING ALLOCATION"]{color:#a33b32}.planning-card [data-state^=SCHEDULED]{color:#8a5a00}.planning-override{display:grid;grid-template-columns:1fr 1fr;gap:.55rem;margin:.75rem 0;padding:.65rem;border-radius:.65rem;background:#f3f7fb}.planning-override label{margin:0}.planning-override button{margin:0}.planning-override [role=status]{grid-column:1/-1;margin:0}@media(max-width:520px){.planning-override{grid-template-columns:1fr}}
+@media(max-width:600px){.job-control-steps{grid-template-columns:1fr 1fr}.route-side{border:1px solid #d8e2ec;border-radius:.7rem;padding:.75rem;margin:.65rem 0}}
+@media(max-width:410px){.stock-grid{grid-template-columns:1fr}.stock-pair{display:grid;grid-template-columns:1fr auto;align-items:center;gap:.2rem .6rem}.stock-pair b{grid-column:2;text-align:right}.stock-pair .big{font-size:1.1rem}}
+
+.erp-assist{margin:0 0 .65rem;padding:.5rem .7rem;border:1px solid #c2ad74;border-radius:.6rem;background:#fff}
+.erp-assist>summary{cursor:pointer;font-weight:800;color:#112d49}
+.erp-assist form{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.5rem}.erp-assist input{flex:1 1 12rem;min-width:0;width:auto}
+.erp-assist form button{flex:none}.erp-assist button{margin:.2rem .35rem .2rem 0}
+.erp-assist-results p{margin:.5rem 0;overflow-wrap:anywhere}.erp-assist-record{border-bottom:1px solid #d9e1eb;padding:.45rem 0}
+.erp-assist-voice{display:flex;align-items:center;flex-wrap:wrap;gap:.3rem;margin:.4rem 0;padding:.35rem;background:#eef4fa;border-radius:.5rem}.erp-assist-voice span{flex:1 1 100%;color:#415a73}.erp-assist-voice button{min-height:42px}.erp-assist-mic{background:#a94b14!important}
+@media print{#erpAssistantHost{display:none!important}}
+</style><style>.planning-machine-label{display:block;font-weight:700;margin-bottom:.65rem}.planning-machine-label select,.planning-order-grid select{display:block;width:100%;margin-top:.25rem;min-height:42px}.planning-order-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:.65rem;margin:.8rem 0}.planning-order-grid label{min-width:0;font-weight:700}.planning-order-grid select{font-weight:400}#liveJobPlanning details{margin-top:.55rem}#liveJobPlanning .fd-job-glance-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,115px),1fr));gap:.45rem}#liveJobPlanning .fd-job-glance-grid span{display:grid;gap:.15rem;border-radius:.55rem;background:#edf2f8;padding:.55rem;overflow-wrap:anywhere}</style><style>.admin-direct-quick{display:flex;gap:.5rem;flex-wrap:wrap;margin:0 0 .65rem}.admin-direct-quick a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;flex:1 1 138px;text-align:center;border:1px solid #ba9957;border-radius:.6rem;padding:.42rem .75rem;background:#163352;color:#fff;text-decoration:none;font-weight:700}.admin-task-card strong{font-size:1rem}</style><style>.follow-up-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:.6rem;margin:.75rem 0}.follow-up-column{min-width:0;padding:.6rem;background:#edf2f8}.follow-up-column h3{display:flex;justify-content:space-between;gap:.5rem}.follow-up-column article{display:grid;gap:.25rem;padding:.57rem;border:1px solid #d2dce8;border-radius:.6rem;background:white;margin:.45rem 0;overflow-wrap:anywhere}.follow-up-column b{color:#3c5571}.follow-up-column strong{color:#142d4a}</style></head><body><div id="v38StandaloneBrand" hidden><div class="v38-brand"><img src="./brand/sri-ram-uk-logo.jpg" alt="" width="61" height="53"><strong>SRI RAM UK <span>INDUSTRIES</span></strong></div></div><script>if(window.self===window.top)document.getElementById("v38StandaloneBrand").hidden=false;</script><nav id=nav></nav><main><div class=notice>Production data loading…</div><div id=erpAssistantHost hidden></div><div id=app></div></main><script src="./firebase-config.js"></script><script>
+const companies=['BHEL','MM Forging','Rane','Sanmar','KPN','Harihar Alloys'];const money=n=>'₹'+n.toLocaleString('en-IN');const machines=[['CNC 1',92],['CNC 2',78],['CNC 3',65],['CNC 4',96],['CNC 5',88],['VMC',84],['VTL',72]];let stock=[['WNMG 0.4','Sandvik','G1',40,8,350],['CNMG 0.8','Tungaloy','G2',15,11,420],['CCMT 0.4','Korloy','G3',25,5,250],['IR 16','Tuskar','G4',5,5,500]];let gauges=[['SR001','Plug','20 mm','BHEL',true],['SR002','Ring','35 mm','BHEL',true],['SR003','Plug','40 mm','Rane',true]];const pages=['Dashboard','Admin Task Board','Planning','Job Master','Insert & CRM','Gauge & DC','Job History','Office Master'];const app=document.querySelector('#app');const tile=(a,b)=>`<div class=tile><small>${a}</small><span class=big>${b}</span></div>`;const bar=(a,b)=>`<div>${a} <b style="float:right">${b}%</b></div><div class=bar><b style="width:${Math.min(100,b)}%"></b></div>`;const table=(heads,rows)=>`<div class=scroll><table><tr>${heads.map(x=>'<th>'+x+'</th>').join('')}</tr>${rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')}</table></div>`;const sec=(t,c)=>`<section><h2>${t}</h2>${c}</section>`;const sum=f=>stock.reduce((s,r)=>s+f(r),0);const opts=companies.map(c=>`<option>${c}</option>`).join('');function show(p){if(p==='Dashboard'){app.innerHTML=sec('Insert Stock · Quantity & Value',`<div class=grid>${tile('Opening stock',sum(r=>r[3])+' Pcs · '+money(sum(r=>r[3]*r[5])))}${tile('Today consumed',sum(r=>r[4])+' Pcs · '+money(sum(r=>r[4]*r[5])))}${tile('Remaining / total value',sum(r=>r[3]-r[4])+' Pcs · '+money(sum(r=>(r[3]-r[4])*r[5])))}</div>`)+sec('Business Performance',`<div class=grid>${tile('Monthly target',money(4000000))}${tile('Achieved',money(2800000)+' · 70%')}${tile('Daily target',money(160000))}${tile('Today achieved',money(144000)+' · 90%')}</div><h3>Daily achievement %</h3><svg viewBox="0 0 320 110"><path d="M20 90H310 M20 10V90" stroke="#aab9c8" fill="none"/><path d="M20 48L65 55L110 35L155 42L200 24L245 31L300 18" stroke="#237c91" stroke-width="3" fill="none"/><g font-size="10" fill="#526779"><text x="20" y="105">Mon</text><text x="280" y="105">Sun</text></g></svg>`)+sec('Machine performance · actual / target',machines.map(x=>bar(...x)).join(''))+sec('Operator performance',bar('Operator A · 92 / 100',92)+bar('Operator B · 78 / 100',78)+bar('Operator C · 65 / 100',65))+sec('Production loss & repeat incidents',table(['Machine','Reason','Lost min','Occurrences'],[['CNC 3','Insert breakage',35,3],['VTL','Setup delay',45,2],['CNC 2','Material waiting',25,4]]));}else if(p==='Planning'){app.innerHTML=sec('Automatic completion estimate',`<label>Machine<select>${machines.map(m=>'<option>'+m[0]+'</option>')}</select></label><label>Start time<input id=start type=datetime-local value="2026-11-30T09:00"></label><div class=grid><label>Remaining qty<input id=qty type=number min=1 value=100></label><label>Cycle min / piece<input id=cycle type=number min=.01 value=4></label><label>Setup min<input id=setup type=number min=0 value=30></label><label>Break min<input id=br type=number min=0 value=30></label></div><button onclick=plan()>Calculate</button><p id=result></p><small>Continuous elapsed-time estimate; shift calendars and machine conflicts not included.</small>`)+sec('Machine allocation',table(['Job','Machine','Operation','Status'],[['Bonnet','CNC 1','OP 1','Running'],['Housing','VMC','OP 2','Queued'],['Flange','VTL','OP 1','Pending']]));plan();}else if(p==='Job Master'){app.innerHTML=sec('PO & Drawing Technical Master',`<label>Customer<select>${opts}</select></label><div class=grid>${['PO Number','Drawing Number','Drawing Name','Job Name','Revision','Authorized Quantity'].map(x=>`<label>${x}<input></label>`).join('')}</div><label>PO PDF<input type=file accept=".pdf"></label><label>Drawing<input type=file accept=".pdf,image/*"></label><small>File selection only; OCR not connected.</small><h3>Operation routing</h3><div id=ops></div><button onclick=addOp()>+ Operation</button>`);addOp();addOp();}else if(p==='Insert & CRM'){app.innerHTML=sec('Insert Inventory',table(['Insert','Brand','Grade','Opening','Used','Balance','Value','Alert'],stock.map(r=>[...r.slice(0,5),r[3]-r[4],money((r[3]-r[4])*r[5]),r[3]-r[4]<5?'<span class=red>LOW</span>':'OK'])))+sec('New insert / sample receipt',`<div class=grid>${['Insert Name','Brand','Grade','Quantity','Rate','CRM Reference'].map(x=>`<label>${x}<input></label>`).join('')}</div><label>Type<select><option>Regular</option><option>Sample – priority trial</option></select></label><small>Entry layout preview only.</small>`)+sec('Sample CRM · individual edge results',`<div class=edges>${[120,145,135,80,0,0].map((q,i)=>`<div class=edge style="background:${i<3?'#b42318':i===3?'#a47700':'#15803d'}">E${i+1}<br>${q} pcs</div>`).join('')}</div><p>480 pieces · no averaging</p>`);}else if(p==='Gauge & DC'){app.innerHTML=sec('Gauge & DC',`<label>Company<select id=gc onchange=renderGauge()>${opts}</select></label><div id=gt></div><button onclick=dispatch()>Confirm Return / Create DC</button><div id=dc></div>`);renderGauge();}else if(p==='Job History'){app.innerHTML=sec('Completed Job History · Bonnet / J001',`<div class=grid>${tile('Customer','BHEL')}${tile('Completed','100 / 100')}${tile('Cycle','4 min')}${tile('Setup','30 min')}</div>${table(['Operation','Machine','Program','Result'],[['OP1','CNC 1','O0123','100 pcs'],['OP2','VMC','O0456','100 pcs']])}<label>Attach drawing<input type=file></label><label>Attach CNC program<input type=file></label><label>Job QR / ID lookup<input id=jid value=J001></label><button onclick="document.getElementById('lookup').textContent=document.getElementById('jid').value==='J001'?'J001 found: Bonnet, BHEL, 100 completed':'No demo job found'">Find history</button><p id=lookup></p><small>QR camera and persistent file storage not connected. ID lookup demo only.</small>`);}else{app.innerHTML=sec('Separate Office & Quality Master',`<div class=grid>${['PO / Customer','Drawing Master','BHEL Call Letter','IR / ER','IRDR','PIV','Calibration','Rejection / Rework','Delivery'].map(x=>tile(x,'Planned')).join('')}</div>`);}}function plan(){const val=id=>document.getElementById(id).value;const t=new Date(val('start')),q=Number(val('qty')),c=Number(val('cycle')),s=Number(val('setup')),b=Number(val('br'));const n=q*c+s+b;document.getElementById('result').textContent=Number.isSafeInteger(q)&&q>0&&c>0&&s>=0&&b>=0&&Number.isFinite(n)&&!isNaN(t)?'Required: '+n+' min · Estimated finish: '+new Date(+t+n*60000).toLocaleString():'Enter valid values';}function addOp(){let d=document.createElement('div');d.className='grid';d.innerHTML=`<label>OP ${ops.children.length+1}<select>${machines.map(m=>'<option>'+m[0]+'</option>')}</select></label><label>Cycle min<input type=number></label><label>Setup min<input type=number></label>`;ops.append(d);}function renderGauge(){let list=gauges.map((g,i)=>[g,i]).filter(([g])=>g[3]===gc.value);gt.innerHTML=table(['Select','SR','Type','Size','Status'],list.map(([g,i])=>[`<input style="width:auto" type=checkbox data-i=${i} ${g[4]?'':'disabled'}>`,g[0],g[1],g[2],g[4]?'IN':'OUT']));}function dispatch(){let ids=[...gt.querySelectorAll('input:checked')].map(x=>+x.dataset.i);if(!ids.length)return;ids.forEach(i=>gauges[i][4]=false);dc.innerHTML=sec('DELIVERY CHALLAN · DEMO',`<p>To: ${gc.value}</p>${table(['SR','Type','Size','Qty'],ids.map(i=>[...gauges[i].slice(0,3),1]))}<p>Total: ${ids.length}</p><button onclick=window.print()>Print preview</button>`);renderGauge();}const liveDashboard=globalThis.SRU_V38_RELEASE_APPROVED===true;
+const factoryCore=globalThis.SRU_V38_RELEASE_PROFILE==='factory-core';
+const primaryPages=['Dashboard','Job Master','Production Follow-up','Admin Task Board','Insert & CRM','Gauge & DC','Job History'];
+// The standard V38 shell already has Dashboard and Operator Daily Report.
+const inV38Portal=window.frameElement?.name==='v38view';
+const pageLabels={'Dashboard':'Dashboard','Job Master':'Job Control','Admin Task Board':'Admin Tasks','Insert & CRM':'Insert','Job History':'Job File','Gauge & DC':'Gauge Master'};
+const pageHashes={'Dashboard':'','Admin Task Board':'#admin-workspace','Planning':'#planning','Job Master':'#job-master','Production Follow-up':'#production-follow-up','Insert & CRM':'#insert-inventory','Gauge & DC':'#gauge','Job History':'#job-history','Office Master':'#office'};
+const workspaceTabs=Object.freeze({
+  reports:'Daily Report Approval',control:'New Insert Approval',returns:'Insert Returns',
+  inventory:'Insert Stock Action',users:'Employee Access',assignment:'Production Follow-up',notices:'Operator Notice',backup:'Backup / Setup'
+});
+const pageFromHash=()=>location.hash==='#planning'?'Job Master':liveDashboard&&(location.hash==='#admin-workspace'||Object.keys(workspaceTabs).some(k=>location.hash==='#admin-'+k))?'Admin Task Board':
+  Object.keys(pageHashes).find(p=>pageHashes[p]===location.hash&&(!factoryCore||p!=='Office Master')&&(liveDashboard||p!=='Admin Task Board'))||'Dashboard';
+const adminHref=key=>'./admin.html?workspace='+key;
+function directAdminQuick(){
+  return '<div class="admin-direct-quick" aria-label="Admin direct actions">'+
+    '<a target="_top" href="'+adminHref('reports')+'">Daily Report Review</a></div>';
+}
+function showWorkspace(){
+  const review=model?.approvalCounts?.pending;
+  const cards=[
+    ['reports','Daily Report Review',Number.isFinite(review)?review+' Pending':'Pending / Approved'],
+    ['users','Employee Access','Add or approve users'],
+    ['notices','Operator Notices','Shift instructions']
+  ];
+  app.innerHTML='<section class="sru-workspace admin-task-home"><h2>Admin Tasks</h2><div class="admin-task-grid">'+
+    cards.map(([id,title,desc])=>'<a class="admin-task-card '+(['reports','control','returns'].includes(id)?'urgent':'normal')+'" target="_top" href="'+adminHref(id)+'"><strong>'+title+'</strong><small>'+desc+'</small></a>').join('')+
+    '</div><details class="admin-setup"><summary>Setup / Backup</summary><p><a href="'+adminHref('backup')+'" target="_top">Backup, machine rates and settings</a></p></details></section>';
+}
+let activePage=pageFromHash(),model=null,intakeModel=null,liveActions=null,operatorDashboardQuery='';
+const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const qtyText=n=>Number(n).toLocaleString('en-IN',{maximumFractionDigits:1});
+const price=n=>n==null?'—':money(n);
+const pct=n=>n==null?'—':n.toFixed(1)+'%';
+const liveBar=(name,n)=>n==null?'<div>'+esc(name)+' <b style="float:right">—</b></div><div class=bar></div>':bar(esc(name),Math.max(0,Math.round(n*10)/10));
+const safeTable=(labels,rows)=>table(labels,rows.map(row=>row.map(esc)));
+const jobFileTypes='.pdf,.jpg,.jpeg,.png,.webp';
+const jobDocNames={po:'PO',drawing:'Drawing'};
+function updateSavedJobs(){
+  const saved=document.getElementById('liveSavedJobs');
+  if(!saved)return;
+  const rows=(intakeModel||model).workOrders;
+  if(saved._workOrders===rows)return;
+  saved._workOrders=rows;
+  saved.innerHTML=table(['Company','PO','Job','Drawing / Rev','Qty','Rate / pc','Routing','Files'],rows.map((row,i)=>[
+    ...[row.companyName,row.poNumber,row.jobName,[row.drawingNo,row.revision].filter(Boolean).join(' / '),row.quantity,row.unitRate==null?'—':price(row.unitRate)].map(esc),
+    row.routingState==='PENDING'?'<button type=button data-route-job="'+i+'">Allocate & Plan</button>':row.batchId?'<div>'+ (row.operations||[]).map(o=>esc('Side '+o.number+' → '+o.machine)).join('<br>') +'</div><small>Machine-wise Daily Report enabled</small><br><button type=button data-route-job="'+i+'">Edit Allocation</button>':'Saved',
+    '<button type="button" data-job-files="'+i+'">Files</button>']));
+  for(const b of saved.querySelectorAll('[data-route-job]'))b.onclick=()=>openJobRouting(rows[Number(b.dataset.routeJob)]);
+  for(const b of saved.querySelectorAll('[data-job-files]'))b.onclick=()=>openSavedJobFiles(rows[Number(b.dataset.jobFiles)]);
+}
+const planningMachines=['CNC-1','CNC-2','CNC-3','CNC-4','CNC-5','VMC-1','VTL-1'];
+const planDrafts=new Map(), planMessages=new Map(), postponeDrafts=new Map();
+let planningMachine='CNC-1', planDetailsOpen=false;
+function updateJobPlanning(){
+  const host=document.getElementById('liveJobPlanning');
+  if(!host)return;
+  const rows=(model?.jobPlanning||[]).filter(row=>row.machine===planningMachine);
+  const available=rows.filter(row=>!['COMPLETE','QUANTITY RECORDED · VERIFY PENDING'].includes(row.automaticStatus));
+  const configured=liveActions?.getMachineQueue?.(planningMachine)||['','',''];
+  const order=planDrafts.get(planningMachine)||configured;
+  const byUpcoming=n=>rows.find(row=>row.upcomingPosition===n);
+  const current=rows.find(row=>row.liveRun);
+  const clock=minutes=>{if(!Number.isFinite(minutes))return '—';const seconds=Math.round(minutes*60);return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');};
+  const duration=minutes=>Math.floor(minutes/60)+'h '+String(minutes%60).padStart(2,'0')+'m';
+  const jobLabel=row=>row.jobName+' · S'+row.side+(row.poNumber?' · PO '+row.poNumber:'');
+  const clockBody=row=>row.cycleMinutes==null?'Cycle needed':clock(row.cycleMinutes)+' / pc';
+  const slotPreview=value=>{
+    const row=available.find(x=>x.planningKey===value);
+    return !row?'':clockBody(row)+(row.totalMinutes==null?'':' · '+duration(row.totalMinutes))+(row.deferred?' · '+row.plannedDate:'');
+  };
+  const brief=row=>row?esc(jobLabel(row)):'—';
+  const summary=(label,row)=>'<span><small>'+esc(label)+'</small><b>'+brief(row)+'</b>'+(row?'<small>'+esc(clockBody(row))+'</small>':'')+'</span>';
+  const expected=current?.expectedAt==null?null:new Date(current.expectedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+  const metric=current&&current.totalMinutes!=null?'<p><b>'+esc(current.remainingQty+' pcs · '+duration(current.totalMinutes)+' · ~'+(current.totalMinutes/900).toFixed(1)+' workdays')+'</b><br><small>'+esc(expected?'Estimated finish if run continues: '+expected:'Update count for a fresh finish time')+'</small></p>':'';
+  host.innerHTML='<label class="planning-machine-label">Machine<select aria-label="Planning machine" data-plan-machine>'+planningMachines.map(code=>'<option value="'+code+'"'+(code===planningMachine?' selected':'')+'>'+code.replace('-',' ')+'</option>').join('')+'</select></label>'+
+    '<div class=fd-job-glance-grid>'+summary('Running',current)+summary(current?'Next':'First ready',byUpcoming(1))+summary(current?'After Next':'Next',byUpcoming(2))+(!current?summary('After Next',byUpcoming(3)):'')+'</div>'+metric+
+    '<div class="planning-order-grid">'+['First','Next','After Next'].map((label,i)=>{
+      const value=order[i]||'', found=available.some(row=>row.planningKey===value);
+      return '<label>'+label+'<select data-plan-slot="'+i+'" aria-label="'+label+'"><option value="">Not set</option>'+
+        (value&&!found?'<option value="'+esc(value)+'" selected>Previous Job finished / unavailable</option>':'')+
+        available.map(row=>'<option value="'+esc(row.planningKey)+'"'+(value===row.planningKey?' selected':'')+'>'+esc(jobLabel(row)+(row.deferred?' · '+row.plannedDate:row.liveRun?' · Running':''))+'</option>').join('')+'</select><small data-plan-preview="'+i+'">'+esc(slotPreview(value))+'</small></label>';
+    }).join('')+'</div><button type=button data-save-machine-queue>Save Order</button><p role=status data-queue-message>'+esc(planMessages.get(planningMachine)||'')+'</p>'+
+    (rows.length?'<details data-plan-details'+(planDetailsOpen?' open':'')+'><summary>Allocated Jobs · Cycle / Postpone</summary><div class=planning-cards>'+
+    rows.map((row,i)=>{
+      const status=row.liveRun?'RUNNING':row.status;
+      return '<article class=planning-card><h3>'+brief(row)+'</h3><p><b>'+esc(status)+'</b> · '+esc(row.completedQty+' / '+row.targetQty+' pcs')+'</p><p>'+esc(clockBody(row)+(row.cycleMinutes==null?'':' · '+row.cycleSource))+
+        (row.totalMinutes==null?'':' · '+esc(duration(row.totalMinutes)))+(row.setupMinutes>0?' · '+esc('Setup '+row.setupMinutes+' min'):'')+'</p>'+
+        (available.includes(row)?'<div class=planning-override><label>Postpone until<input type=date data-plan-date="'+i+'" value="'+esc(postponeDrafts.get(planningMachine+'/'+row.planningKey)??row.plannedDate)+'"></label><button type=button data-save-date="'+i+'">Save Date</button><button type=button data-clear-date="'+i+'">Clear Date</button><p role=status data-plan-info="'+i+'"></p></div>':'')+'</article>';
+    }).join('')+'</div></details>':'<p>No allocated Jobs on this machine.</p>');
+  host.querySelector('[data-plan-machine]').onchange=e=>{planningMachine=e.target.value;updateJobPlanning();};
+  const activeMachine=planningMachine;
+  for(const input of host.querySelectorAll('[data-plan-slot]'))input.onchange=()=>{
+    planDrafts.set(activeMachine,[...host.querySelectorAll('[data-plan-slot]')].map(el=>el.value));
+    planMessages.delete(activeMachine);
+    host.querySelector('[data-plan-preview="'+input.dataset.planSlot+'"]').textContent=slotPreview(input.value);
+  };
+  const save=host.querySelector('[data-save-machine-queue]');
+  save.disabled=!liveActions?.saveMachineQueue;
+  save.onclick=async()=>{
+    const items=[...host.querySelectorAll('[data-plan-slot]')].map(el=>el.value);
+    const msg=host.querySelector('[data-queue-message]');
+    save.disabled=true;msg.textContent='Saving…';
+    try{
+      await liveActions.saveMachineQueue(activeMachine,items);
+      planDrafts.delete(activeMachine);planMessages.set(activeMachine,'Order saved.');
+      if(planningMachine===activeMachine){msg.textContent='Order saved.';save.disabled=false;}
+    }catch(error){msg.textContent=error.message;save.disabled=false;}
+  };
+  const details=host.querySelector('[data-plan-details]');
+  if(details)details.ontoggle=()=>{if(details.isConnected)planDetailsOpen=details.open;};
+  for(const input of host.querySelectorAll('[data-plan-date]'))input.oninput=()=>postponeDrafts.set(activeMachine+'/'+rows[Number(input.dataset.planDate)].planningKey,input.value);
+  for(const button of host.querySelectorAll('[data-save-date],[data-clear-date]'))button.onclick=async()=>{
+    const i=Number(button.dataset.saveDate??button.dataset.clearDate),row=rows[i];
+    const input=host.querySelector('[data-plan-date="'+i+'"]');
+    const msg=host.querySelector('[data-plan-info="'+i+'"]');
+    const plannedDate=button.hasAttribute('data-clear-date')?'':input.value;
+    if(button.hasAttribute('data-save-date')&&!plannedDate){msg.textContent='Select a date.';return;}
+    button.disabled=true;
+    try{await liveActions.savePlanningOverride(row,{priority:row.priority,plannedDate});postponeDrafts.delete(activeMachine+'/'+row.planningKey);if(input.isConnected)input.value=plannedDate;msg.textContent=plannedDate?'Date saved.':'Date cleared.';}
+    catch(error){msg.textContent=error.message;}
+    finally{button.disabled=false;}
+  };
+}
+function openSavedJobFiles(row){
+  const target=document.getElementById('liveSavedJobDocs'), api=liveActions?.jobDocuments;
+  if(!target||!row||!api)return;
+  document.getElementById('liveJobRouting')?.replaceChildren();
+  target.innerHTML=`<section><h3>${esc(row.poNumber)} · ${esc(row.jobName)} · ${esc(row.drawingNo)} · Rev ${esc(row.revision||'—')}</h3>
+  <p>கோப்பைத் தேர்வு செய்தவுடன் இந்த Job-ல் சேமிக்கப்படும். முந்தைய கோப்புகள் அழியாது.</p>
+  <div class=grid>${Object.entries(jobDocNames).map(([id,label])=>'<label>Attach '+label+'<input type=file data-kind="'+id+'" accept="'+jobFileTypes+'"></label>').join('')}</div>
+  <button type=button data-po-gauge>Check Gauges for this PO</button>
+  <p role=status></p><div class=job-document-list>Loading…</div></section>`;
+  const panel=target.firstElementChild,status=panel.querySelector('[role=status]'), list=panel.querySelector('.job-document-list');
+  const gauge=panel.querySelector('[data-po-gauge]');if(gauge)gauge.onclick=()=>openGaugeMasterFor(row);
+  const inputs=[...panel.querySelectorAll('input[type=file]')];
+  const refresh=async()=>{
+    const docs=await api.list(row.id);
+    list.innerHTML=docs.length?docs.map((d,i)=>'<p><button type=button data-download="'+i+'">Download '+jobDocNames[d.kind]+'</button> '+esc(d.name)+' · '+esc(new Date(d.createdAt).toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata'}))+'</p>').join(''):'<p>No files attached.</p>';
+    for(const b of list.querySelectorAll('[data-download]'))b.onclick=async()=>{
+      b.disabled=true;try{await api.download(row.id,docs[+b.dataset.download]);}
+      catch(error){status.textContent='Download failed: '+error.message;}finally{b.disabled=false;}
+    };
+  };
+  for(const input of inputs)input.onchange=async()=>{
+    const f=input.files[0];if(!f)return;
+    inputs.forEach(i=>i.disabled=true);status.textContent='சேமிக்கிறது: '+f.name;
+    try{await api.add(row.id,input.dataset.kind,f);status.textContent='சேர்க்கப்பட்டது: '+f.name;}
+    catch(error){status.textContent='சேர்க்கவில்லை: '+error.message;return;}
+    finally{input.value='';inputs.forEach(i=>i.disabled=false);}
+    try{await refresh();}catch{list.textContent='Saved; reopen Files to refresh the list.';}
+  };
+  refresh().catch(()=>{list.textContent='Could not load files. Reopen Files to try again.';});
+  target.scrollIntoView?.({block:'nearest'});
+}
+function openJobRouting(row){
+  const target=document.getElementById('liveJobRouting');
+  if(!row||!target||!liveActions?.saveRouting)return;
+  document.getElementById('liveSavedJobDocs')?.replaceChildren();
+  target.innerHTML=`<section><h3>Job Allocation & Planning</h3><p><b>${esc(row.jobName)}</b> · PO ${esc(row.poNumber)}</p>
+    <form><p>ஒவ்வொரு Machine route-க்கும் Side, Machine மற்றும் RPM தேர்வு செய்யவும். ஒரே Side-ஐ இரண்டு Machine-ல் சேர்த்தால் PO Quantity பிரிக்கப்படாது; இரண்டும் ஒரே balance-ஐ பயன்படுத்தும்.</p>
+    <div class=route-rows></div>
+    <div class=route-actions><button type=button class=add-side>+ Add Machine Route</button><button type=submit>Save Allocation & Plan</button><button type=button class=close-routing>Back to Jobs</button></div><p role=status></p></form></section>`;
+  const form=target.querySelector('form'),list=form.querySelector('.route-rows'),add=form.querySelector('.add-side'),status=form.querySelector('[role=status]'),save=form.querySelector('[type=submit]');
+  const opts=(intakeModel||model).machines.map(m=>'<option value="'+esc(m.machine)+'">'+esc(m.machine)+'</option>').join('');
+  const existing=row.operations||[];
+  const ops=(previous)=>{
+    if(list.children.length===4)return;
+    const n=list.children.length+1, div=document.createElement('div');div.className='route-side';
+    div.innerHTML=`<h4>Machine Route ${n}</h4><div class=grid><label>Side<select name=side${n} required>${[1,2,3,4].map(side=>'<option value="'+side+'">Side '+side+'</option>').join('')}</select></label><label>Machine<select name=machine${n} required><option value="">Select</option>${opts}</select></label>
+      <label>Initial Cycle Estimate (optional)<input name=cycle${n} type=number min=0 step=.01 inputmode=decimal placeholder="0 for new / first trial"><small>புதிய Job என்றால் 0. Operator measured cycle பதிவு செய்த பிறகு Admin உறுதி செய்வார்.</small></label>
+      <label>Setup (min)<input name=setup${n} type=number min=0 step=1 inputmode=numeric value=0></label>
+      <label>RPM<input name=rpm${n} type=number min=1 max=100000 step=1 inputmode=numeric required></label>
+      <label>Side Rate ₹ / pc<input name=rate${n} type=number min=0 step=.01 inputmode=decimal></label></div><button type=button class=remove-side>Remove Route ${n}</button>`;
+    list.append(div);
+    for(const item of list.children)item.querySelector('button').disabled=item!==list.lastElementChild||list.children.length<=Math.max(1,existing.length);
+    div.querySelector('button').onclick=()=>{
+      if(list.children.length<=Math.max(1,existing.length)||list.lastElementChild!==div)return;
+      div.remove();add.disabled=false;
+      list.lastElementChild.querySelector('button').disabled=list.children.length<=Math.max(1,existing.length);
+    };
+    if(previous){
+      div.querySelector('[name=side'+n+']').value=previous.number??n;
+      for(const [field,key] of Object.entries({machine:'machine',cycle:'cycleMinutes',setup:'setupMinutes',rpm:'rpm',rate:'customerRate'}))
+        div.querySelector('[name='+field+n+']').value=previous[key]??'';
+    }
+    add.disabled=list.children.length===4;
+  };
+  add.onclick=ops;form.querySelector('.close-routing').onclick=()=>{target.replaceChildren();document.getElementById('liveSavedJobs')?.scrollIntoView?.({block:'nearest'});};if(existing.length)existing.forEach(ops);else ops();
+  form.onsubmit=async e=>{
+    e.preventDefault();if(save.disabled)return;
+    const f=new FormData(form), operations=[...list.children].map((_,i)=>{
+      const n=i+1;return {number:f.get('side'+n),machine:f.get('machine'+n),cycleMinutes:f.get('cycle'+n),setupMinutes:f.get('setup'+n),rpm:f.get('rpm'+n),customerRate:f.get('rate'+n)};
+    });
+    save.disabled=true;status.textContent='சேமிக்கிறது…';
+    try{await liveActions.saveRouting(row.id,operations,row.routingRevision||0);
+      status.textContent='Machine allocation saved. This Job is now available automatically when that Machine is selected in Daily Report and Planning.';
+      form.querySelectorAll('button:not(.close-routing),select,input').forEach(e=>e.disabled=true);
+    }catch(error){status.textContent='சேமிக்கவில்லை: '+error.message;save.disabled=false;}
+  };
+  target.scrollIntoView?.({block:'nearest'});
+}
+let currentPoImport=null;
+function showLiveJobs(){
+  const intakeData=intakeModel||model;
+  const target=document.getElementById('liveJobMaster');
+  if(target){currentPoImport?.updateCustomers(intakeData.customers);updateSavedJobs();updateJobPlanning();return;}
+  const select='<option value="">Select Customer</option>'+intakeData.customers.map(row=>'<option value="'+esc(row.id)+'">'+esc(row.name)+'</option>').join('');
+  const fields=[['poNumber','PO Number','required'],['drawingNo','Drawing Number','required'],['revision','Drawing Revision',''],
+    ['name','Job Name',''],['quantity','Job Quantity','type=number min=1 step=1 required'],['unitRate','Job Rate ₹ / pc','type=number min=0 step=.01']];
+  app.innerHTML=sec('Job Control',`<div class="job-control-steps${inV38Portal?' portal-steps':''}"><button type=button data-job-step=add>1 · Add Job</button><button type=button data-job-step=allocate>2 · Allocate Machine</button><button type=button data-job-step=planning>3 · Auto Planning</button>${inV38Portal?'':'<button type=button data-job-step=report>4 · Daily Report</button>'}</div><div id=poImportPanel>
+    <button type=button data-company-add>+ Add Company</button><p data-company-status role=status></p>
+    <form data-company-form hidden><div class=grid><label>Company Name<input name=name maxlength=120 required></label>
+      <label>Company Code<input name=code placeholder="e.g. BHEL" minlength=2 maxlength=30 required autocapitalize=characters></label></div>
+      <button type=submit>Save Company</button></form>
+    <details data-po-import><summary>Import PO PDF or Photo / Paste Text</summary>
+      <div class=grid><label>Choose PO PDF / Photo<input type=file accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" data-po-file></label>
+      <label>Paste PO text<textarea rows=4 maxlength=80000 data-po-text style="width:100%"></textarea></label></div>
+      <button type=button data-po-read>Read Pasted Text</button>
+      <p data-po-status role=status></p>
+      <label data-po-review hidden><input type=checkbox data-po-check style="width:auto"> PO விவரங்களை சரிபார்த்தேன்</label>
+    </details>
+    <form id=liveJobMaster><label>Company<select name=companyId required>${select}</select></label>
+    <div class=grid>${fields.map(([id,label,attr])=>'<label>'+label+'<input name="'+id+'" '+attr+'></label>').join('')}</div>
+    <button type=submit>Save Job Details</button><p id=liveJobStatus role=status></p>
+    <p class=job-flow-note><small>Save Job → Allocate Machine by Side → Auto Planning → Daily Report. Operator allocation தேவையில்லை. Drawing-ஐ Saved Job Files-ல் இணைக்கவும்.</small></p>
+    </form></div>`)+sec('Saved Jobs & Allocation','<div id=jobAllocationAnchor></div><div id=liveSavedJobs></div><div id=liveSavedJobDocs></div><div id=liveJobRouting></div>')+
+    sec('Machine-wise Planning','<div id=jobPlanningAnchor></div><div id=liveJobPlanning></div>');
+  const stepTarget={add:()=>document.getElementById('liveJobMaster'),allocate:()=>document.getElementById('jobAllocationAnchor'),planning:()=>document.getElementById('jobPlanningAnchor')};
+  for(const button of app.querySelectorAll('[data-job-step]'))button.onclick=()=>{
+    if(button.dataset.jobStep==='report'){location.href='./operator-demo.html';return;}
+    stepTarget[button.dataset.jobStep]?.()?.scrollIntoView?.({behavior:'smooth',block:'start'});
+  };
+  updateSavedJobs();updateJobPlanning();
+  const form=document.getElementById('liveJobMaster'),status=document.getElementById('liveJobStatus'),save=form.querySelector('[type=submit]');
+  const intake=liveActions?.mountPoImport?.({container:document.getElementById('poImportPanel'),form,api:liveActions,customers:intakeData.customers});
+  currentPoImport=intake;save.disabled=!liveActions;
+  form.onsubmit=async e=>{
+    e.preventDefault();if(save.disabled||(intake&&!intake.ready()))return;save.disabled=true;
+    const f=new FormData(form),raw=Object.fromEntries(fields.map(([key])=>[key,f.get(key)]));raw.companyId=f.get('companyId');
+    status.textContent='சேமிக்கிறது…';
+    try{const po=intake?.attachment(), saved=await liveActions.saveJob(raw,po?{po}:undefined);form.reset();intake?.reset();
+      status.textContent=saved.poNumber+' · '+saved.quantity+' pcs சேமிக்கப்பட்டது.'+(saved.attached?' PO file இணைக்கப்பட்டது.':'')+' ';
+      const next=document.createElement('button');next.type='button';next.textContent='Assign Machines by Side';next.onclick=()=>{const row=(intakeModel||model)?.workOrders.find(r=>r.id===saved.id);openJobRouting(row||{id:saved.id,poNumber:saved.poNumber,jobName:raw.name||raw.drawingNo});};status.append(next);
+    }catch(error){status.textContent='சேமிக்கவில்லை: '+error.message;}
+    finally{save.disabled=false;}
+  };
+}
+let refreshGaugeView=null, focusGaugeJob=null, focusGaugeSearch=null, applyGaugeFocus=null;
+function openGaugeMasterFor(job){
+  if(app.querySelector('#jf [data-unsaved="yes"]')&&!window.confirm('சேமிக்காத Job File மாற்றங்கள் உள்ளன. Gauge Master திறக்கலாமா?'))return;
+  focusGaugeJob=job;
+  goToPage('Gauge & DC');
+}
+function showLiveGauges(){
+  if(document.getElementById('liveGaugeCustomer')){applyGaugeFocus?.();refreshGaugeView?.();return;}
+  const options='<option value="">Select Customer</option>'+model.customers.map(row=>'<option value="'+esc(row.id)+'">'+esc(row.name)+'</option>').join('');
+  app.innerHTML=sec('Gauge Master / DC',`<div class=grid><label>Company<select id=liveGaugeCustomer>${options}</select></label>
+    <label>PO / Job<select id=liveGaugeJob><option value="">All Jobs</option></select></label></div>
+    <form id=liveGaugeRegister><h3>New Gauge · IN</h3><div class=grid>
+      <label><span id=gSerialLabel>SR Number (optional)</span><input name=serial maxlength=60></label>
+      <label>Gauge Name<input name=name maxlength=100 required></label>
+      <label>Type<select name=type required><option value="">Choose Type</option><option value=PLUG>Plug Gauge</option><option value=RING>Ring Gauge</option><option value=OTHER>Other</option></select></label>
+      <label>Received Date<input name=receivedOn type=date required></label>
+      <label>Planned OUT (optional)<input name=plannedOutOn type=date></label></div>
+      <button type=submit>Save Gauge / IN</button></form>
+    <h3>Find Gauge</h3><label>Search Gauge<input id=gaugeSearch placeholder="SR Number / Gauge Name"></label><div id=gaugeSummary></div>
+    <div class=grid><button id=gaugeOut type=button>Create OUT DC</button><button id=gaugeIn type=button>Confirm IN</button></div>
+    <p id=liveGaugeMessage role=status></p><div id=liveGaugeRows></div>
+    <details><summary>PO Gauge Requirements / Requests</summary><div class=grid><button id=gCheck type=button>Check</button><button id=gRequest type=button>Request</button><button id=gReceive type=button>Receive Request</button></div><div id=gWorkflow></div></details>
+    <details><summary>Existing Gauge Allocation</summary><div id=gCustody></div><div id=gAudit></div></details>`)+
+    sec('DC History','<div id=liveDc></div><label>Search DC History<input id=gDcSearch placeholder="DC / Date / SR / Drawing / PO"></label><div id=livePastDc></div>');
+  const el=id=>document.getElementById(id), customer=el('liveGaugeCustomer'), jobFilter=el('liveGaugeJob'), form=el('liveGaugeRegister'),
+    message=el('liveGaugeMessage');
+  const selectedIds=new Set();
+  let dcPage=0;
+  const istDate=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const requiresSR=()=>/^(BHEL|BHL|BHARATHEAVYELECTRICALSLIMITED)$/.test((model.customers.find(c=>c.id===customer.value)?.name||'').toUpperCase().replace(/[^A-Z]/g,''));
+  const syncInputs=()=>{
+    const sr=requiresSR();
+    form.elements.serial.required=sr;
+    el('gSerialLabel').textContent=sr?'SR Number (required)':'SR Number (optional)';
+    const today=istDate();
+    form.elements.receivedOn.max=today;
+    if(!form.elements.receivedOn.value)form.elements.receivedOn.value=today;
+    form.elements.plannedOutOn.min=form.elements.receivedOn.value;
+  };
+  form.elements.receivedOn.onchange=()=>{form.elements.plannedOutOn.min=form.elements.receivedOn.value;};
+  const jobsForCompany=()=>model.workOrders.filter(j=>j.companyId===customer.value);
+  const selectedJob=()=>jobsForCompany().find(j=>j.id===jobFilter.value)||null;
+  const words=(query,hay)=>query.trim().toLocaleLowerCase().split(/\s+/).every(q=>hay.some(s=>String(s??'').toLocaleLowerCase().includes(q)));
+  function fillJobs(pick=''){
+    jobFilter.replaceChildren(new Option('All Jobs / No Job link',''),...jobsForCompany().map(j=>new Option(j.jobName+' · '+j.drawingNo+' · PO '+j.poNumber,j.id)));
+    jobFilter.value=jobsForCompany().some(j=>j.id===pick)?pick:'';
+  }
+  function consumesJob(g,j){
+    if(!j)return true;
+    if(g.reservation?.workOrderId===j.id)return true;
+    if(g.workOrderId)return g.workOrderId===j.id;
+    if(g.poNumber)return g.poNumber===j.poNumber&&g.drawingNo===j.drawingNo;
+    return g.jobName===j.jobName&&g.drawingNo===j.drawingNo&&jobsForCompany().filter(x=>x.jobName===j.jobName&&x.drawingNo===j.drawingNo).length===1;
+  }
+  let working=false;
+  function showDc(record){
+    const output=el('liveDc');
+    output.replaceChildren(liveActions.gaugeDcDocument(record));
+    const b=document.createElement('button');b.type='button';b.textContent='Print OUT DC';
+    b.onclick=()=>liveActions.printGaugeDc(record);output.append(b);
+  }
+  refreshGaugeView=()=>{
+    const job=selectedJob(), companyRows=model.gauges.filter(g=>!customer.value||g.companyId===customer.value);
+    const query=el('gaugeSearch').value.trim(), dateById=new Map();
+    const dcById=new Map([...(model.gaugeMovements||[]),...(model.challans||[])].map(r=>[r.id,r]));
+    for(const dc of dcById.values())for(const id of Object.keys(dc.items||{})){
+      const state=dateById.get(id)||{};
+      if(dc.date&&(!state[dc.direction]||dc.date>state[dc.direction]))state[dc.direction]=dc.date;
+      dateById.set(id,state);
+    }
+    const srKey=v=>String(v||'').toUpperCase().replace(/^SR(?:[\s.-]+|(?=\d))/,'').replace(/[\s.-]/g,'');
+    const rows=companyRows.filter(g=>query?words(query,[g.serial,g.gaugeNumber,g.name,g.type,g.jobName,g.poNumber])||
+      Boolean(srKey(query)&&g.serial&&srKey(g.serial)===srKey(query)):consumesJob(g,job));
+    el('gaugeSummary').textContent='IN: '+rows.filter(g=>g.status==='IN').length+' · OUT: '+rows.filter(g=>g.status==='OUT').length+' · தேர்வு: '+selectedIds.size;
+    el('liveGaugeRows').innerHTML=rows.length?'<div class="grid">'+rows.map(g=>{
+      const inDate=g.receivedOn||dateById.get(g.id)?.IN||'',outDate=g.lastOutOn||dateById.get(g.id)?.OUT||'';
+      return '<div class="gauge-paper-item"><label style="display:flex;gap:.65rem;align-items:center"><input type=checkbox style="width:auto;min-height:auto" aria-label="Select '+esc(g.serial||g.name)+'" value="'+esc(g.id)+'"'+
+        (selectedIds.has(g.id)?' checked':'')+(!customer.value||!consumesJob(g,job)?' disabled':'')+'><strong>'+esc(g.name||g.type)+'</strong><b>'+esc(g.status)+'</b></label>'+
+        '<small>'+[g.serial?'SR: '+g.serial:'',g.type,g.jobName,g.poNumber].filter(Boolean).map(esc).join(' · ')+'</small>'+
+        '<p>'+[inDate?'IN '+inDate:'',g.plannedOutOn?'Planned OUT '+g.plannedOutOn:'',outDate?'Last OUT '+outDate:''].filter(Boolean).map(esc).join(' · ')+'</p></div>';
+    }).join('')+'</div>':'<p>'+(query?'இந்த SR / பெயருக்கு Gauge பதிவு இல்லை.':'இந்த Job-க்கு Gauge பதிவு இல்லை.')+'</p>';
+    for(const input of el('liveGaugeRows').querySelectorAll('input[type=checkbox]'))input.onchange=()=>{
+      if(input.checked)selectedIds.add(input.value);else selectedIds.delete(input.value);
+      refreshGaugeView();
+    };
+    const queryDc=el('gDcSearch').value;
+    const saved=[...dcById.values()].filter(dc=>dc.companyId===customer.value&&
+      (!job||Object.values(dc.items||{}).some(r=>consumesJob({...r,companyId:dc.companyId},job)))&&
+      words(queryDc,[dc.id,dc.date,dc.reference,dc.direction,...Object.values(dc.items||{}).flatMap(r=>[r.serial,r.gaugeNumber,r.drawingNo,r.poNumber,r.name])]))
+      .sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+    dcPage=Math.max(0,Math.min(dcPage,Math.ceil(saved.length/25)-1));
+    const target=el('livePastDc');
+    target.replaceChildren();
+    for(const dc of saved.slice(dcPage*25,dcPage*25+25)){
+      const item=document.createElement('div');item.className='gauge-paper-item';
+      const line=document.createElement('strong');line.textContent=dc.direction+' · '+dc.date+' · '+dc.id+' · '+dc.totalQuantity+' Gauge';item.append(line);
+      const info=document.createElement('p');info.textContent=[dc.reference,Object.values(dc.items||{}).map(g=>g.serial||g.name).join(', ')].filter(Boolean).join(' · ');item.append(info);
+      if(dc.direction==='OUT'){const b=document.createElement('button');b.type='button';b.textContent='Open / Print OUT DC';b.onclick=()=>showDc(dc);item.append(b);}
+      target.append(item);
+    }
+    if(!saved.length)target.textContent='பொருந்தும் DC / IN பதிவு இல்லை.';
+    for(const [txt,step,enabled] of [['Previous',-1,dcPage>0],['Next',1,(dcPage+1)*25<saved.length]])if(enabled){
+      const b=document.createElement('button');b.type='button';b.textContent=txt;b.onclick=()=>{dcPage+=step;refreshGaugeView();};target.append(b);
+    }
+    const checked=companyRows.filter(g=>selectedIds.has(g.id));
+    el('gaugeOut').disabled=working||!liveActions||!customer.value||!checked.length||checked.some(g=>g.status!=='IN');
+    el('gaugeIn').disabled=working||!liveActions||!customer.value||!checked.length||checked.some(g=>g.status!=='OUT');
+    form.querySelector('button').disabled=working||!liveActions||!customer.value;
+    const reqById=new Map((model.gaugeRequirements||[]).map(r=>[r.id,r]));
+    for(const slot of el('gWorkflow').querySelectorAll('[data-req-status]')){
+      const r=reqById.get(slot.dataset.reqStatus);if(!r)continue;
+      const {status,matches}=liveActions.gaugeRequirementState(r,model.gauges,model.gaugeRequests,model.date);
+      slot.textContent=status+(matches.length?' · '+matches.map(g=>'SR '+g.serial).join(', '):'');
+      const pick=slot.closest('tr')?.querySelector('input[type=checkbox]');
+      if(pick){pick.disabled=status!=='MISSING';if(pick.disabled)pick.checked=false;}
+    }
+  };
+  el('gaugeSearch').oninput=()=>refreshGaugeView();
+  el('gDcSearch').oninput=()=>{dcPage=0;refreshGaugeView();};
+  customer.onchange=()=>{selectedIds.clear();dcPage=0;fillJobs();syncInputs();el('liveDc').textContent='';message.textContent='';refreshGaugeView();};
+  jobFilter.onchange=()=>{selectedIds.clear();dcPage=0;showFlow();refreshGaugeView();};
+  form.onsubmit=async event=>{
+    event.preventDefault();if(working||!customer.value||!liveActions)return;
+    working=true;refreshGaugeView();
+    try{const r=await liveActions.registerGauge({...Object.fromEntries(new FormData(form)),companyId:customer.value,workOrderId:jobFilter.value});
+      message.textContent=(r.serial||r.name)+' · IN '+r.receivedOn;form.reset();syncInputs();
+    }catch(error){message.textContent='சேமிக்கவில்லை: '+error.message;}
+    finally{working=false;if(el('liveGaugeCustomer'))refreshGaugeView();}
+  };
+  async function transfer(direction){
+    if(working||!customer.value||!liveActions)return;
+    const ids=[...selectedIds];
+    if(!ids.length){message.textContent='Gauge தேர்வு செய்யுங்க.';return;}
+    const confirmed=window.confirm(direction==='OUT'?'தேர்வு செய்த '+ids.length+' Gauge-கள் நேரில் அனுப்பப்பட்டதா?':'தேர்வு செய்த '+ids.length+' Gauge-கள் நேரில் திரும்பப் பெற்றீங்களா?');
+    if(!confirmed)return;
+    working=true;refreshGaugeView();
+    try{
+      const record=await liveActions.moveGauges({companyId:customer.value,ids,direction,confirmed,returnToCustomer:direction==='OUT'});
+      if(!el('liveGaugeCustomer'))return;
+      selectedIds.clear();message.textContent=record.id+' · '+record.totalQuantity+' Gauge · '+record.direction+' · '+record.date;
+      if(direction==='OUT')showDc(record);
+    }catch(error){message.textContent='சேமிக்கவில்லை: '+error.message;}
+    finally{working=false;if(el('liveGaugeCustomer'))refreshGaugeView();}
+  }
+  const flow=el('gWorkflow'), selected=()=>customer.value;
+  let mode='check';
+  const showFlow=()=>{
+    if(!selected()){flow.textContent='Select Customer first';return;}
+    const reqs=(model.gaugeRequirements||[]).filter(r=>r.companyId===selected()&&(!jobFilter.value||r.workOrderId===jobFilter.value)), requests=(model.gaugeRequests||[]).filter(r=>r.companyId===selected());
+    if(mode==='receive'){
+      const pending=requests.flatMap(q=>Object.values(q.items||{}).filter(x=>x.status==='REQUESTED'&&(!jobFilter.value||x.workOrderId===jobFilter.value)).map(x=>({q,x})));
+      flow.innerHTML='<form id=gReceiveForm><label>Pending request<select name=ref required><option value="">Select Gauge</option>'+pending.map(({q,x})=>'<option value="'+esc(q.id+'|'+x.id)+'">'+esc(x.name+' · '+x.size+' · '+x.drawingNo)+'</option>').join('')+'</select></label><div class=grid><label>SR Number '+(requiresSR()?'(required)':'(optional)')+'<input name=serial maxlength=60 '+(requiresSR()?'required':'')+'></label><label>Received Date<input name=receivedOn type=date required max="'+istDate()+'" value="'+istDate()+'"></label><label>Planned OUT (optional)<input name=plannedOutOn type=date></label></div><button>Confirm Received</button></form>';
+      flow.querySelector('form').onsubmit=async e=>{e.preventDefault();const raw=Object.fromEntries(new FormData(e.target));const [requestId,requirementId]=raw.ref.split('|');await action(()=>liveActions.receiveRequestedGauge({...raw,requestId,requirementId}),'Gauge received');};return;
+    }
+    const jobs=(model.workOrders||[]).filter(j=>j.companyId===selected()||j.companyName===model.customers.find(c=>c.id===selected())?.name);
+    const rows=reqs.map(r=>{const {matches,status}=liveActions.gaugeRequirementState(r,model.gauges,requests,model.date);return {r,status,matches};});
+    flow.innerHTML=(mode==='check'?'<form id=gReqForm><label>Job / Drawing<select name=workOrderId required><option value="">Select Job</option>'+jobs.map(j=>'<option value="'+esc(j.id)+'">'+esc(j.jobName+' · '+j.drawingNo)+'</option>').join('')+'</select></label><div class=grid><label>Side<select name=side>'+[1,2,3,4].map(x=>'<option>'+x+'</option>').join('')+'</select></label><label>Gauge Name<input name=name required></label><label>Type<select name=type><option>PLUG</option><option>RING</option><option>OTHER</option></select></label><label>Size<input name=size required></label><label>Tolerance<input name=tolerance required></label></div><button>Save Requirement</button></form>':'')+
+      table(['Pick','Gauge','PO / Drawing','Status / SR'],rows.map(({r,status,matches})=>['<input type=checkbox value="'+esc(r.id)+'" '+(status!=='MISSING'?'disabled':'')+'>',esc(r.name+' · '+r.size+' · '+r.tolerance),esc([r.poNumber,r.drawingNo,'Side '+r.side].filter(Boolean).join(' / ')),'<span data-req-status="'+esc(r.id)+'">'+esc(status+(matches.length?' · '+matches.map(g=>'SR '+g.serial).join(', '):''))+'</span>']))+
+      (mode==='request'?'<button id=gSendRequest>Prepare Request</button><textarea id=gShareText readonly placeholder="Request message"></textarea><button id=gShare type=button>Share on WhatsApp</button><label>Previously prepared requests<select id=gOldRequest><option value="">Select Request</option>'+requests.map(q=>'<option value="'+esc(q.id)+'">'+esc(q.id+' · '+q.date)+'</option>').join('')+'</select></label>':'');
+    const f=flow.querySelector('#gReqForm');if(f){
+      if(jobFilter.value)f.elements.workOrderId.value=jobFilter.value;
+      f.onsubmit=async e=>{e.preventDefault();await action(()=>liveActions.saveGaugeRequirement({...Object.fromEntries(new FormData(f)),companyId:selected()}),'Requirement saved');showFlow();};
+    }
+    if(mode==='request'){const format=q=>'Gauge Request '+q.id+' · '+q.companyName+'\n'+Object.values(q.items).map(x=>x.name+' | '+x.type+' | '+x.size+' | '+x.tolerance+' | Drawing '+x.drawingNo+' | Side '+x.side).join('\n');el('gOldRequest').onchange=()=>{const q=requests.find(r=>r.id===el('gOldRequest').value);if(q)el('gShareText').value=format(q);};el('gSendRequest').onclick=async()=>{const ids=[...flow.querySelectorAll('input:checked:not(:disabled)')].map(x=>x.value);await action(async()=>{const q=await liveActions.requestGauges({companyId:selected(),ids});el('gShareText').value=format(q);},'Request prepared');};el('gShare').onclick=()=>{const t=el('gShareText').value;if(t)window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank','noopener');};}
+  };
+  async function action(fn,success){if(working)return;working=true;try{await fn();message.textContent=success;}catch(e){message.textContent=e.message;}finally{working=false;refreshGaugeView();}}
+  for(const [id,m] of [['gCheck','check'],['gRequest','request'],['gReceive','receive']])el(id).onclick=()=>{mode=m;showFlow();};
+  customer.addEventListener('change',showFlow);
+  const custody=el('gCustody');
+  function renderCustody(){
+    if(!selected()){custody.textContent='Select Customer';return;}
+    const gs=model.gauges.filter(g=>g.companyId===selected()&&g.status==='IN');
+    const rs=(model.gaugeRequirements||[]).filter(r=>r.companyId===selected());
+    custody.innerHTML='<form id=gCustodyForm><label>Gauge / SR<select name=gaugeId required><option value="">Select Gauge</option>'+gs.map(g=>'<option value="'+esc(g.id)+'">'+esc(g.serial+' · '+(g.name||g.type)+' · '+(g.reservation?.status||g.status))+'</option>').join('')+'</select></label><label>Action<select name=action><option>RESERVE</option><option>ISSUE</option><option>RELEASE</option></select></label><div id=gReserveFields><label>Job requirement<select name=requirementId><option value="">Select Job</option>'+rs.map(r=>'<option value="'+esc(r.id)+'">'+esc(r.name+' · '+r.drawingNo+' · Side '+r.side)+'</option>').join('')+'</select></label><label>Machine<select name=machine>'+['CNC-1','CNC-2','CNC-3','CNC-4','CNC-5','VMC-1','VTL-1'].map(m=>'<option>'+m+'</option>').join('')+'</select></label><label>Operator (optional)<select name=operatorCode><option value="">Select Operator</option>'+(model.operators||[]).filter(o=>o.code).map(o=>'<option value="'+esc(o.code)+'">'+esc(o.name||o.code)+'</option>').join('')+'</select></label></div><label>Reference / note<input name=reference></label><button>Save action</button></form>';
+    const f=custody.querySelector('form');f.elements.action.onchange=()=>{el('gReserveFields').hidden=f.elements.action.value!=='RESERVE';};
+    f.onsubmit=async e=>{e.preventDefault();await action(()=>liveActions.updateGaugeCustody({...Object.fromEntries(new FormData(f)),companyId:selected()}),'Gauge action saved');};
+    el('gAudit').innerHTML=safeTable(['SR','Action','Date','Job'],(model.gaugeAudit||[]).filter(a=>a.companyId===selected()).slice().sort((a,b)=>b.createdAt-a.createdAt).map(a=>[a.serial,a.action,a.date,a.current?.drawingNo||a.previous?.drawingNo||'—']));
+  }
+  customer.addEventListener('change',renderCustody);
+  custody.parentElement.addEventListener('toggle',()=>{if(custody.parentElement.open)renderCustody();});
+  applyGaugeFocus=()=>{
+    if(!focusGaugeJob&&!focusGaugeSearch)return;
+    selectedIds.clear();dcPage=0;el('liveDc').replaceChildren();
+    customer.value=focusGaugeJob?.companyId||focusGaugeSearch?.companyId||'';
+    fillJobs(focusGaugeJob?.id);
+    el('gaugeSearch').value=focusGaugeSearch?.value||'';
+    focusGaugeJob=focusGaugeSearch=null;
+    syncInputs();renderCustody();showFlow();
+  };
+  applyGaugeFocus();
+  syncInputs();renderCustody();showFlow();
+  el('gaugeOut').onclick=()=>transfer('OUT');el('gaugeIn').onclick=()=>transfer('IN');refreshGaugeView();
+}
+const qualityLabels={CALL_LETTER:'BHEL Call Letter',IR:'IR',ER:'ER',IRDR:'IRDR',PIV:'PIV',REJECTION:'Rejection',REWORK:'Rework'};
+let refreshQuality=null;
+function showLiveOffice(){
+  if(document.getElementById('liveQualityForm')){refreshQuality?.();return;}
+  const options='<option value="">Select PO / Job</option>'+model.workOrders.map(r=>'<option value="'+esc(r.id)+'">'+
+    esc([r.companyName,r.poNumber,r.jobName,r.drawingNo].filter(Boolean).join(' · '))+'</option>').join('');
+  app.innerHTML=sec('Separate Office & Quality Master','<div class=grid>'+
+    tile('PO / Customer',model.workOrders.length+' PO · '+model.customers.length+' Customers')+
+    tile('Drawing Master',new Set(model.workOrders.map(r=>r.drawingNo).filter(Boolean)).size+' Drawings')+
+    tile('Calibration',model.gauges.filter(g=>g.calibrationDue&&g.calibrationDue<model.date).length+' expired')+
+    tile('Delivery Challan',model.challans.length+' saved')+
+    '</div>')+sec('Quality Register',`<form id=liveQualityForm>
+    <label>PO / Job<select name=workOrderId required>${options}</select></label>
+    <div class=grid><label>Record type<select name=type>${Object.entries(qualityLabels).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')}</select></label>
+    <label>Date<input name=date type=date required value="${esc(model.date)}"></label><label>Reference number<input name=reference required maxlength=100></label></div>
+    <div class=grid id=qualityCounts><label>Checked<input name=checked type=number min=1 step=1></label>
+    <label>Accepted<input name=accepted type=number min=0 step=1></label><label>Rejected<input name=rejected type=number min=0 step=1></label></div>
+    <label>Measurement / observation / reason<input name=note maxlength=800 required></label>
+    <label><input name=confirmed type=checkbox required style="width:auto"> அளவீடு / பதிவு சரிபார்த்தேன்</label>
+    <button type=submit>Save quality record</button><p id=qualityState role=status></p>
+    <small>உள் பதிவு மட்டும். வாடிக்கையாளருக்கான அசல் Call Letter / IR / ER படிவம் உருவாக்கப்படவில்லை; எதுவும் அனுப்பப்படாது.</small></form>`)+sec('Saved quality records','<div id=qualityRows></div>');
+  const form=document.getElementById('liveQualityForm'), state=document.getElementById('qualityState'),
+    rows=document.getElementById('qualityRows'), counts=document.getElementById('qualityCounts'), save=form.querySelector('button');
+  const syncType=()=>{
+    const hide=form.elements.type.value==='CALL_LETTER';
+    counts.classList.toggle('hidden',hide);
+    counts.querySelectorAll('input').forEach(v=>{v.disabled=hide;v.required=!hide;});
+  };
+  refreshQuality=()=>{rows.innerHTML=model.qualityRecords.length?safeTable(['Date','PO / Job','Type / Ref','Checked / Accepted / Rejected','Observation'],model.qualityRecords.slice(0,100).map(r=>
+    [r.date,[r.poNumber,r.jobName].filter(Boolean).join(' · '),[qualityLabels[r.type],r.reference].join(' · '),
+      r.checked==null?'—':[r.checked,r.accepted,r.rejected].join(' / '),r.note])):'<p>பதிவு இல்லை.</p>';};
+  refreshQuality();syncType();
+  form.elements.type.onchange=syncType;
+  save.disabled=!liveActions||!model.workOrders.length;
+  form.onsubmit=async event=>{
+    event.preventDefault();if(save.disabled)return;save.disabled=true;
+    const raw=Object.fromEntries(new FormData(form));raw.confirmed=form.elements.confirmed.checked;
+    state.textContent='சேமிக்கிறது…';
+    try{const row=await liveActions.saveQuality(raw);form.reset();syncType();
+      state.textContent=row.reference+' · Quality பதிவு சேமிக்கப்பட்டது.';
+    }catch(error){state.textContent='சேமிக்கவில்லை: '+error.message;}
+    finally{save.disabled=false;}
+  };
+}
+const followUI={tab:'jobs'};
+let followHost=null,followSignature='';
+function refreshFollowUp(){
+ if(activePage==='Production Follow-up')showProductionFollowUp();
+}
+let followMachine='ALL';
+function showProductionFollowUp(){
+ if(liveActions?.productionFollowUp){
+  const payload=liveActions.productionFollowUp.get();
+  const signature=JSON.stringify(payload);
+  if(!followHost||!app.contains(followHost)){followHost=document.createElement('div');app.replaceChildren(followHost);followSignature='';}
+  if(followSignature!==signature){
+    if(followUI.busy||followHost.contains(document.activeElement)&&/^(INPUT|SELECT)$/.test(document.activeElement.tagName)){
+      followHost.onfocusout=()=>setTimeout(refreshFollowUp,0);
+      return;
+    }
+    followSignature=signature;
+    liveActions.productionFollowUp.render(followHost,{...payload,state:followUI,
+      save:async (...args)=>{
+        try{await liveActions.productionFollowUp.save(...args);}
+        finally {setTimeout(refreshFollowUp,0);}
+      },openJobControl:()=>goToPage('Job Master')});
+  }
+  return;
+ }
+
+ const allMachines=['CNC-1','CNC-2','CNC-3','CNC-4','CNC-5','VMC-1','VTL-1'];
+ const entered=model?.jobPlanning;
+ const rows=(entered||[]).filter(row=>(followMachine==='ALL'||row.machine===followMachine)&&row.status!=='COMPLETE');
+ const groups=[['Running',rows.filter(x=>x.liveRun)],['Ready to run',rows.filter(x=>x.eligibleNext)],['Waiting / Scheduled',rows.filter(x=>!x.liveRun&&!x.eligibleNext)]];
+ const time=x=>{if(x.cycleMinutes==null)return 'Cycle —';const sec=Math.round(x.cycleMinutes*60);return 'Cycle '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')+'/pc';};
+ const duration=x=>!Number.isFinite(x.totalMinutes)?'':Math.floor(x.totalMinutes/60)+'h '+x.totalMinutes%60+'m';
+ const finish=x=>x.liveRun&&x.expectedAt?new Date(x.expectedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'';
+ app.innerHTML=sec('Production Follow-up','<label>Machine<select aria-label="Follow-up machine" id="followMachine">'+['ALL',...allMachines].map(m=>'<option value="'+m+'"'+(m===followMachine?' selected':'')+'>'+(m==='ALL'?'All Machines':m.replace('-',' '))+'</option>').join('')+'</select></label>'+
+  (!entered?'<p>Production data not available yet.</p>':'<div class="follow-up-columns">'+groups.map(([title,items])=>'<section class="follow-up-column"><h3>'+title+' <span>'+items.length+'</span></h3>'+
+  (items.length?items.map(x=>'<article><b>'+esc(x.machine)+' · Side '+esc(x.side)+(x.dashboardNext?' · Next':'')+'</b><strong>'+esc(x.jobName)+'</strong><small>PO '+esc(x.poNumber||'—')+' · '+esc(x.remainingQty)+' pcs left</small><small>'+esc([time(x),duration(x),finish(x)?'Est. '+finish(x):'',x.eligibleNext||x.liveRun?'':x.status].filter(Boolean).join(' · '))+'</small></article>').join(''):'<p>—</p>')+'</section>').join('')+'</div>')+
+  '<div class="admin-direct-quick"><a href="#job-master">Open Job Control</a><a target="_top" href="'+adminHref('assignment')+'">Side Verification</a></div>');
+ app.querySelector('#followMachine').onchange=e=>{followMachine=e.target.value;showProductionFollowUp();};
+}
+function showLive(){
+  if(activePage==='Admin Task Board'){showWorkspace();return;}
+  if(activePage==='Production Follow-up'){showProductionFollowUp();return;}
+  if(activePage==='Job Master'&&intakeModel){showLiveJobs();return;}
+  if(!model){app.innerHTML=sec(activePage,'<p>பதிவுகள் கிடைக்கவில்லை.</p>');return;}
+  if(activePage==='Dashboard'){
+    if(liveActions?.renderFinalDashboard&&model.finalDashboard){
+      let home=app.querySelector('#finalAdminHome');
+      if(!home){app.innerHTML=directAdminQuick()+'<div id="finalAdminHome"></div>'+sec('Daily Report Status','<div id="finalReviewCounts"></div><h3>Latest Approved Reports</h3><div id="dashboardApprovedCards"></div>');
+        home=app.querySelector('#finalAdminHome');
+      }
+      liveActions.renderFinalDashboard(home,model.finalDashboard);
+      app.querySelector('#finalReviewCounts').innerHTML='<div class="grid">'+tile('Pending',model.approvalCounts?.pending??'—')+
+        tile('Approved reports for today',model.approvedToday??'—')+tile('Returned',model.approvalCounts?.returned??'—')+'</div>';
+      liveActions.renderApprovedCards?.(app.querySelector('#dashboardApprovedCards'),model.approvedCards,{collapseOlder:true});
+      return;
+    }
+    const stockTile=(label,k)=>'<div class="tile stock-pair"><small>'+label+'</small><strong class="big">'+qtyText(model.amounts[k].quantity)+' pcs</strong><b>'+price(model.amounts[k].value)+'</b></div>';
+    const trends=(rows,key)=>{
+      const values=rows.map(r=>r[key]);
+      const max=Math.max(key==='percent'?100:1,...values.filter(Number.isFinite));
+      return '<div class="dash-trend">'+rows.map(r=>{
+        const v=r[key];
+        const display=key==='percent'?pct(v):v==null&&r.partial?'Rate missing':price(v);
+        const label=key==='percent'?pct(v):display;
+        return '<div class="dash-trend-row"><span>'+esc(r.date.length===10?r.date.slice(5):r.date)+'</span><div class="dash-track" aria-hidden="true"><i style="width:'+(v==null?0:Math.max(0,v)/max*100)+'%"></i></div><b>'+esc(label)+'</b></div>';
+      }).join('')+'</div>';
+    };
+    const shiftTile=(label,r)=>tile(label,pct(r?.percentage))+'';
+    const q=model.quality;
+    const incidents=model.downtime.reduce((n,r)=>n+r.count,0);
+    const opening=sec('Insert Stock · Quantity & Value','<div class="grid stock-grid">'+stockTile('Total stock · Opening','opening')+
+      stockTile('Today Used','used')+stockTile('Remaining Stock','remaining')+'</div>');
+    const performance=sec('Business Performance','<div class="grid">'+tile('Monthly target',price(model.monthTarget||null))+
+      tile('Achieved · Invoice turnover',price(model.invoiceTurnover))+tile('Daily target',price(model.dayTarget||null))+
+      tile('Approved production value',model.productionValueMissingRows?'Incomplete · known '+price(model.productionValueKnown):price(model.productionValue))+'</div>'+
+      '<div class="dash-chart-grid"><div><h3>Daily achievement % · 7 days</h3>'+trends(model.history,'percent')+
+      '</div><div><h3>Monthly production % · 6 months</h3>'+trends(model.monthlyHistory,'percent')+
+      '</div><div><h3>Daily production value · ₹</h3>'+trends(model.history,'value')+
+      '</div><div><h3>Monthly production value · ₹</h3>'+trends(model.monthlyHistory,'value')+
+      '</div></div><p><small>Approved output ÷ target. Production value is not invoice turnover. A dash means data is unavailable.</small></p>');
+    const shifts=sec('Today · Shift & Quality','<div class="grid">'+shiftTile('Shift A',model.shifts?.A)+shiftTile('Shift B',model.shifts?.B)+
+      shiftTile('Overall A + B',model.combinedShift)+tile('Produced',model.approvedToday?qtyText(q.produced)+' pcs':'—')+
+      tile('Rejected',model.approvedToday?qtyText(q.rejected)+' pcs':'—')+tile('Reject %',q.produced?pct(q.rejected/q.produced*100):'—')+
+      tile('Recorded incidents',model.approvedToday?qtyText(incidents):'—')+'</div>');
+    app.innerHTML=opening+performance+shifts+sec('Daily Report Status',
+      '<div class="grid">'+tile('Pending',model.approvalCounts?.pending??'—')+tile('Approved reports for today',model.approvedToday??'—')+
+      tile('Returned',model.approvalCounts?.returned??'—')+'</div><h3>Latest Approved Reports</h3>'+
+      (liveActions?.renderApprovedCards?'<div id="dashboardApprovedCards"></div>':(model.latestApproved||[]).length?safeTable(['Report date','Shift','Machine','Job / Side','Produced','Good','Reject'],
+        model.latestApproved.map(r=>[r.date,r.shift,r.machine,r.name+' · '+r.sides.map(n=>'Side '+n).join(' / '),r.actual,r.good,r.rejected])):
+        '<p>No approved production reports found in V38.</p>')+
+      '<p><small>Historical reports appear here without being added to today’s totals.</small></p>')
+      +(liveActions?.renderApprovedCards?'':sec('Approved production · machine contribution','<p>Good pieces × saved customer rate. Machine contribution is before other costs; this is not invoice turnover or net profit.</p>'+((model.jobs||[]).length?'<div class="grid">'+model.jobs.map(row=>'<article class="tile"><b>'+esc([row.name,'Shift '+row.shift].join(' · '))+'</b><div style="white-space:pre-line;overflow-wrap:anywhere">'+esc(row.marginLabel)+'</div></article>').join('')+'</div>':'<p>No approved production for this date.</p>')))+
+      sec('Machine performance · actual / target',model.machines.map(r=>liveBar(r.machine,r.percent)).join(''))+
+      sec('Operator performance','<label>Search operator by name or code<input id="dashOperatorSearch" type="search" placeholder="Name or employee code" autocomplete="off"></label><div id="dashOperatorResults"></div>')+
+      sec('Production loss & repeat incidents',safeTable(['Machine','Reason','Lost min','Occurrences'],
+        model.downtime.map(x=>[x.machine,[x.reason,x.action].filter(Boolean).join(' · '),x.minutes,x.count])));
+    const search=document.getElementById('dashOperatorSearch'), results=document.getElementById('dashOperatorResults');
+    search.value=operatorDashboardQuery;
+    const filterOperators=()=>{
+      operatorDashboardQuery=search.value;
+      const terms=search.value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+      results.innerHTML=model.operators.filter(r=>terms.every(t=>[r.name,r.code].join(' ').toLocaleLowerCase().includes(t)))
+        .map(r=>liveBar((r.name||r.code)+' · '+(r.shift?'Shift '+r.shift+' · ':'')+(r.reports?qtyText(r.actual)+' / '+qtyText(r.target):'Not submitted'),r.percentage)).join('')||'<p>No matching operators.</p>';
+    };
+    search.addEventListener('input',filterOperators);filterOperators();
+    liveActions?.renderApprovedCards?.(document.getElementById('dashboardApprovedCards'),model.approvedCards,{collapseOlder:true});
+  }else if(activePage==='Planning'){
+    app.innerHTML=sec('Automatic completion estimate',`<label>Machine<select>${model.machines.map(m=>'<option>'+esc(m.machine)+'</option>').join('')}</select></label><label>Start time<input id=start type=datetime-local></label><div class=grid><label>Remaining qty<input id=qty type=number min=1></label><label>Cycle min / piece<input id=cycle type=number min=.01></label><label>Setup min<input id=setup type=number min=0 value=0></label><label>Break min<input id=br type=number min=0 value=0></label></div><button onclick=plan()>Calculate</button><p id=result></p><small>Continuous elapsed-time estimate; shift calendars and machine conflicts not included.</small>`)+sec('Machine allocation',safeTable(['Job','Machine','Operation','Status'],model.shop.flatMap(x=>
+      x.batches.map(b=>[b.job,x.machine,'Side '+b.side,b.status+' · '+b.remaining+' remaining']))));
+  }else if(activePage==='Gauge & DC'){
+    showLiveGauges();
+  }else if(activePage==='Office Master'){
+    showLiveOffice();
+  }else if(activePage==='Job Master'){
+    showLiveJobs();
+  }else if(activePage==='Job History'){
+    if(liveActions?.jobHistory)liveActions.jobHistory({app,model,sec,esc,table,onGaugeMaster:openGaugeMasterFor});
+  }else if(activePage==='Insert & CRM'){
+    const regular=(model.inserts||model.stock||[]).filter(r=>r.stockClass!=='DEMO');
+    const demos=model.demoTrials||[];
+    const actions='<div class="v38-stock-actions insert-primary-actions"><a target="_top" href="./admin.html?entry=regular#inventory" class="v38-stock-link"><b>1 · Add New Insert</b><small>Entry செய்தவுடன் Regular Stock-ல் சேரும்</small></a><a target="_top" href="./admin.html?entry=demo#inventory" class="v38-stock-link"><b>2 · Add Demo Insert</b><small>Supplier demo · Trial stock தனியாக இருக்கும்</small></a></div>';
+    const regularTable=regular.length?safeTable(['Insert','Brand','Grade / Size','Received','Used Today','Balance','Stock Value','Alert'],regular.map(r=>
+      [r.name||r.sku,r.brand||'—',[r.grade,r.size].filter(Boolean).join(' · ')||'—',qtyText(r.opening),qtyText(r.used),qtyText(r.remaining),price(r.remaining*(r.unitRate??r.unit??0)),r.stockState||((r.remaining<=r.min)?'LOW':'OK')])):
+      '<p>Regular Insert stock இன்னும் இல்லை.</p>';
+    const demoTable=demos.length?safeTable(['Demo Supplier','Insert / Brand','Grade / Size','Demo Balance','Edges Tested','Avg / Edge','Expected','Result','Purchase Decision'],demos.map(r=>
+      [r.supplier,[r.name,r.brand].filter(Boolean).join(' · '),[r.grade,r.size].filter(Boolean).join(' · ')||'—',qtyText(r.remaining),r.edges,r.average==null?'—':r.average.toFixed(1),r.expected||'Not set',r.result,r.decision])):
+      '<p>Demo Insert இல்லை. Demo கிடைத்தவுடன் “Add Demo Insert” மூலம் பதிவு செய்யவும்.</p>';
+    app.innerHTML=sec('Insert Management · Simple Flow','<div class="admin-direct-quick"><a target="_top" href="'+adminHref('control')+'">Insert Requests</a><a target="_top" href="'+adminHref('returns')+'">Insert Returns</a><a target="_top" href="'+adminHref('inventory')+'">Insert Stock / Edit</a><a target="_top" href="'+adminHref('insert-performance')+'">Insert Performance</a></div>'+actions+'<p><b>Regular:</b> Add → Stock list. <b>Demo:</b> Add → Operator-க்கு same model/size தேர்வில் முதலில் வரும் → Edge trial result தனியாக சேமிக்கப்படும்.</p>')+
+      sec('Regular Insert Stock',regularTable)+sec('Demo Insert Trial Dashboard',demoTable);
+  }else{
+    app.innerHTML=sec(activePage,'<p>இந்தப் பகுதியின் தரவு இணைப்பு இன்னும் தொடங்கப்படவில்லை.</p>');
+  }
+}
+function goToPage(page,remember=true){
+  if(!Object.hasOwn(pageHashes,page))return false;
+  if(remember&&location.hash!==pageHashes[page])history.pushState(null,'',location.pathname+location.search+pageHashes[page]);
+  if(activePage===page){if(page==='Admin Task Board'&&liveDashboard)showWorkspace();return true;}
+  activePage=page;markActive();liveDashboard?showLive():show(page);return true;
+}
+let assistantView=null;
+function connectAssistant(actions){
+  const host=document.getElementById('erpAssistantHost');
+  if(!liveDashboard||typeof actions.mountAssistant!=='function'){host.hidden=true;assistantView?.clear();return;}
+  const canLeave=()=>!app.querySelector('[data-unsaved="yes"]')||window.confirm('சேமிக்காத Job File மாற்றங்கள் உள்ளன. வேறு பக்கம் திறக்கலாமா?');
+  assistantView=actions.mountAssistant(host,{
+    model:()=>model,
+    openPage:(page,anchor)=>{
+      if(activePage!==page&&!canLeave())return false;
+      goToPage(page);
+      (document.getElementById(anchor||'app')||app).scrollIntoView?.({block:'start'});
+      return true;
+    },
+    openJob:(id,focusPrint=false)=>{
+      if(!model?.workOrders?.some(j=>j.id===id)||!canLeave())return false;
+      goToPage('Job History');
+      actions.jobHistory({app,model,sec,esc,table,onGaugeMaster:openGaugeMasterFor,jobId:id,focusPrint});
+      return true;
+    },
+    openGauge:({jobId,gauge})=>{
+      if(!model||!canLeave())return false;
+      focusGaugeJob=jobId?model.workOrders.find(j=>j.id===jobId):null;
+      focusGaugeSearch=gauge?{companyId:gauge.companyId,value:gauge.serial||gauge.name}:null;
+      goToPage('Gauge & DC');applyGaugeFocus?.();refreshGaugeView?.();
+      app.scrollIntoView?.({block:'start'});return true;
+    }
+  });
+  host.hidden=false;
+}
+globalThis.SRU_V38_DASHBOARD=Object.freeze({connect:actions=>{liveActions=actions;connectAssistant(actions);},refreshFollowUp,render:data=>{model=data;if(!data)assistantView?.clear();if(liveDashboard)showLive();},renderIntake:data=>{intakeModel=data;if(liveDashboard&&activePage==='Job Master')showLive();},back:()=>{for(const panel of [document.getElementById('liveJobRouting'),document.getElementById('liveSavedJobDocs')]){if(panel?.firstElementChild){panel.replaceChildren();document.getElementById('liveSavedJobs')?.scrollIntoView?.({block:'nearest'});return true;}}return activePage!=='Dashboard'&&goToPage('Dashboard');}});
+window.addEventListener('popstate',()=>goToPage(pageFromHash(),false));
+window.addEventListener('hashchange',()=>goToPage(pageFromHash(),false));
+function markActive(){for(const b of nav.querySelectorAll('button'))b.dataset.page===activePage?
+  b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');}
+primaryPages.filter(p=>(liveDashboard||p!=='Admin Task Board')&&(!inV38Portal||p!=='Dashboard')).forEach(p=>{let b=document.createElement('button');b.type='button';b.dataset.page=p;b.textContent=pageLabels[p]||p;b.onclick=()=>{
+  goToPage(p);};nav.append(b)});
+if(location.hash==='#insert-inventory') activePage='Insert & CRM';
+markActive();
+if(liveDashboard){document.querySelector('main > .notice').textContent='Production பதிவுகள் ஏற்றப்படுகின்றன…';showLive();}else{document.querySelector('main > .notice').textContent='Preview mode · live Firebase மாற்றப்படாது.';show(activePage);}
+</script><script type="module" src="./live/dashboard-start.mjs?v=voice-assistant2"></script></body></html>
