@@ -1,0 +1,161 @@
+<!doctype html>
+<html data-sru-theme="employee" lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#10203a">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <title>SRU ERP V38 — Production Daily Report</title>
+  <link rel="manifest" href="./operator-manifest.json?v=37.2">
+  <link rel="stylesheet" href="./app.css?v=37.2">
+<link rel="stylesheet" href="./live/release-finish.css"><link rel="stylesheet" href="./live/approved-report-cards.css?v=compact-edge1"><link rel="stylesheet" href="./live/compact-report.css?v=linked-edge1">
+<style>#secondMachineField[hidden],#jobEditors details[hidden],#jobEditors details [hidden],#jobEditors [data-edge-report-segment][hidden]{display:none!important}</style><link rel="stylesheet" href="./live/navy-gold.css?v=gold-finish2">
+<link rel="stylesheet" href="./live/job-status.css?v=status1">
+<link rel="stylesheet" href="./live/mobile-tools.css?v=mobile1"><script type="module" src="./live/mobile-tools.mjs?v=mobile1"></script><link rel="stylesheet" href="./live/shift-notice.css?v=voice-handover2"></head>
+<body>
+<div id="appLoading" class="loading-bar" aria-hidden="true"></div>
+<header class="app-header">
+  <div class="header-row">
+    <div class="brand"><h1>CNC Operator <span class="version">V38</span></h1><p>Machine-wise Job · up to 2 machines · cycle &amp; target</p></div>
+    <div class="userbox"><strong id="operatorIdentity">Operator</strong><br><span id="operatorCodeLabel">—</span><br><button type="button" id="employeeLogout" hidden>Logout</button></div>
+  </div>
+  <nav class="tabs" aria-label="Operator sections">
+    <button data-page="issue">Issue / Return</button>
+    <button data-page="production">Production Jobs</button>
+    <button class="active" data-page="daily">Daily Report</button>
+    <button data-page="history">My History</button>
+    <button data-page="notices">Notices</button>
+  </nav>
+</header>
+
+<main>
+  <div id="globalStatus" class="notice ok" role="status" aria-live="polite">Production access checking…</div>
+
+  <section id="issue" class="page">
+    <div class="page-title"><h2>Insert Issue & Mandatory Return</h2></div>
+    <div id="openIssueSummary" class="notice">Open issue checking…</div>
+    <div class="split">
+      <form id="issueForm" class="card" novalidate>
+        <h3>Request new insert</h3>
+        <p class="muted">A machine can have only one unresolved insert. Select the complete SKU; the backend queues only its configured rack/channel.</p>
+        <div class="form-grid two">
+          <div class="field"><label class="required" for="issueMachine">Machine</label><select id="issueMachine" required></select></div>
+          <div class="field"><label class="required" for="issueSku">Full SKU</label><select id="issueSku" required></select></div>
+          <div class="field"><label class="required" for="issueJob">Job / Component</label><input id="issueJob" maxlength="120" required></div>
+          <div class="field"><label class="required" for="issuePartNo">Part number</label><input id="issuePartNo" maxlength="100" required></div>
+          <div class="field"><label class="required" for="issueQty">Quantity</label><input id="issueQty" type="number" min="1" step="1" value="1" required><small id="issueQtyHint" class="hint"></small></div>
+          <div class="field"><label>Configured rack</label><input id="issueRack" readonly></div>
+          <div class="field"><label for="issueException">Initial setup</label><select id="issueException"><option value="">Normal issue after prior return</option><option value="FIRST_SETUP">FIRST SETUP — supervisor approval</option></select></div>
+          <div class="field"><label for="issueExceptionNote">First setup note</label><input id="issueExceptionNote" maxlength="300" placeholder="Why no old insert is available"></div>
+        </div>
+        <div id="issueStatus" class="notice hidden" role="alert"></div>
+        <div class="actions"><button class="good" type="submit">Submit verified issue request</button></div>
+      </form>
+
+      <form id="returnForm" class="card" novalidate>
+        <h3>Resolve current insert</h3>
+        <div class="field"><label class="required" for="returnIssue">Open issue</label><select id="returnIssue" required></select></div>
+        <div class="form-grid two section-space">
+          <div class="field"><label class="required" for="returnAction">Action</label><select id="returnAction"><option value="INDEX">INDEX — same insert, next edge</option><option value="REPLACE">REPLACE — return old, issue next later</option><option value="PART_USED_RETURN">PART-USED RETURN</option><option value="SCRAP_RETURN">SCRAP RETURN</option></select></div>
+          <div class="field"><label for="returnPhysical">Physical return</label><select id="returnPhysical"><option value="false">Not returned</option><option value="true">Old insert deposited in return chute</option></select></div>
+          <div class="field"><label for="returnUnused">Unused quantity back to stock</label><input id="returnUnused" type="number" min="0" step="1" value="0"></div>
+          <div class="field"><label for="returnEdges">Edges covered in this entry</label><input id="returnEdges" type="number" min="1" step="1" value="1"><small class="hint">ஒவ்வொரு edge-க்கும் தனி output வேண்டும் என்றால் 1 வைத்துப் பதிவு செய்யவும்.</small></div>
+          <div class="field"><label for="returnGood">இந்த edge-ல் Good parts</label><input id="returnGood" type="number" min="0" step="1" value="0"></div>
+          <div class="field"><label for="returnReject">Rejected parts</label><input id="returnReject" type="number" min="0" step="1" value="0"></div>
+          <div class="field"><label for="returnMinutes">Actual cutting minutes</label><input id="returnMinutes" type="number" min="0" step="0.1" value="0"></div>
+          <div class="field"><label for="returnException">Exception (Supervisor approval)</label><select id="returnException"><option value="">No exception</option><option value="FIRST_SETUP">First setup</option><option value="BROKEN_PIECES">Broken pieces</option><option value="LOST">Lost</option><option value="WRONG_ISSUE">Wrong issue</option><option value="TRIAL">Trial</option></select></div>
+          <div class="field" style="grid-column:1/-1"><label for="returnNote">Exception note</label><textarea id="returnNote" maxlength="300"></textarea></div>
+        </div>
+        <div id="lifePreview" class="summary-strip"><span>Good / edge: <b>0</b></span><span>Cut min / edge: <b>0</b></span><span>Parts / insert: <b>0</b></span><span>Cost / good: <b>—</b></span></div>
+        <div id="returnStatus" class="notice hidden" role="alert"></div>
+        <div class="actions"><button class="primary" type="submit">Submit return / index</button></div>
+      </form>
+    </div>
+  </section>
+
+  <section id="production" class="page">
+    <div class="page-title"><div><h2>My Assigned Production Jobs</h2><p class="muted">உங்களுக்கு ஒதுக்கப்பட்ட PO/Jobs மட்டும் தெரியும். Side-ஐ Start செய்து, Complete செய்யும்போது quantity மற்றும் machine-screen actual cycle பதிவு செய்யவும்.</p></div></div>
+    <div id="operatorMachineLoadSummary" class="notice">Assigned machine workload loading…</div>
+    <div id="batchRequestStatus" class="notice">Batch stage live sync loading…</div>
+    <div id="operatorBatchCards" class="grid two"></div>
+  </section>
+
+  <section id="daily" class="page active">
+    <div class="report-heading"><div><p>PRODUCTION OPERATIONS</p><h2>Employee Daily Report</h2></div><span>V38</span></div>
+    <form id="reportForm" class="card" novalidate>
+      <details class="report-help"><summary>Quick Guide</summary><p class="muted" lang="ta">மிஷினைத் தேர்வு செய்ததும் தெளிவாக ஒதுக்கப்பட்ட Job மற்றும் Side தானாக வரும். ஒன்றுக்கு மேல் இருந்தால் Job மற்றும் Side தேர்வு செய்யவும். இரண்டு வேறு machines ஒரே நேரத்தில் ஓடியால் நேரங்கள் overlap ஆகலாம்; அதே machine overlap மற்றும் மூன்றாவது concurrent machine தடுக்கப்படும். நேரம்: 08:30 அல்லது 8.30. Cycle: 1:30 = 1 நிமிடம் 30 விநாடி. PO Balance என்பது தேர்வு செய்த Side-ல் இன்னும் ஓட்ட வேண்டிய பீஸ்.</p></details>
+      <div class="form-grid report-meta">
+        <div class="field"><label class="required" for="reportDate">Date</label><input id="reportDate" type="date" value="2026-12-06" required></div>
+        <div class="field"><label for="machineCount">Machine Count</label><select id="machineCount"><option value="1">1 Machine</option><option value="2">2 Machines</option></select></div>
+        <div class="field"><label class="required" for="reportMachine">Primary Machine</label><select id="reportMachine" required><option>CNC 1</option><option>CNC 2</option><option>CNC 3</option><option>CNC 4</option><option>CNC 5</option><option>VMC</option><option>VTL</option></select></div>
+        <div class="field" id="secondMachineField" hidden><label for="secondMachine">Second Machine</label><select id="secondMachine"></select></div>
+        <div class="field"><label class="required" for="reportShift">Shift</label><select id="reportShift"><option>A</option><option>B</option></select></div>
+        <div class="field"><label for="reportSalary">Employee daily salary ₹</label><input id="reportSalary" type="number" min="0" step="0.01" value="800" readonly></div>
+      </div>
+      <div id="jobEditors" class="section-space">
+        <section class="card">
+          <div class="page-title"><div><h3>Job 1</h3><p class="muted"></p></div><div class="report-job-badges"><span class="pill">NOT SELECTED</span><span class="po-balance" data-po-balance hidden></span></div></div>
+          <div class="form-grid two">
+            <div class="field"><label>Job / Drawing</label><select><option value="">Select assigned Job</option></select></div>
+            <div class="field"><label>Machine / Side</label><select><option value="">Select Side</option></select></div>
+            <div class="report-clock-row">
+              <div class="field"><label>In time</label><div class="report-clock"><input inputmode="decimal" maxlength="5" placeholder="08:30" aria-label="In time"><select aria-label="In period"><option>AM</option><option>PM</option></select></div></div>
+              <div class="field"><label>Out time</label><div class="report-clock"><input inputmode="decimal" maxlength="5" placeholder="04:30" aria-label="Out time"><select aria-label="Out period"><option>PM</option><option>AM</option></select></div></div>
+            </div>
+            <div class="field"><label>Break minutes</label><input type="number" inputmode="numeric" min="0" value="0"></div>
+            <div class="field"><label>Setup minutes</label><input type="number" inputmode="numeric" min="0" value="0"></div>
+            
+            <div class="field"><label>Actual cycle (min:sec)</label><input type="text" inputmode="text" maxlength="12" placeholder="40 or 40:20"></div>
+            <div class="field"><label>Produced Quantity</label><input type="number" inputmode="numeric" min="0" aria-label="Produced quantity"></div><div class="field"><label>Reject Quantity</label><input type="number" inputmode="numeric" min="0" aria-label="Reject quantity"></div>
+          </div>
+          <div class="summary-strip"><span>Net Run <b>—</b></span><span>Target <b>—</b></span><span>Produced <b>—</b></span><span>Performance <b>—</b></span></div>
+          <div class="card section-space"><h3>Insert 1 of 6</h3><div class="form-grid two"><div class="field"><label>Insert / Brand / Grade</label><select><option>CNMG 0.8 · Tungaloy · G2</option></select></div><div class="field"><label>Current edge</label><select><option>Edge 2 · Running</option><option>Edge 1 · Completed</option></select></div><div class="field"><label>Quantity on this edge</label><input type="number" value="96"></div><div class="field"><label>Edge status</label><input value="Running" readonly></div></div></div>
+          <div class="actions"><button type="button">+ Add Insert</button><button type="button">+ Add Job</button></div>
+        </section>
+      </div>
+      <details class="report-help"><summary>Shift Notes (Optional)</summary><div class="field"><label for="reportNote">Shift Note</label><textarea id="reportNote" maxlength="500"></textarea><small lang="ta" class="report-hint">டைப் செய்யலாம் அல்லது தமிழில் பேசி பதிவு செய்யலாம்.</small></div></details>
+      <div id="reportTotals" class="summary-strip"><span>Shift <b>—</b></span><span>Machine <b>—</b></span><span>Target <b>—</b></span><span>Produced <b>—</b></span><span>Achievement <b>—</b></span></div>
+      <div id="reportStatus" class="notice" role="status">Checking account and report access…</div>
+      <div class="actions report-submit"><button class="good" type="submit" disabled>Submit Daily Report</button></div>
+      <div id="savedReportSummary" class="notice ok" style="white-space:pre-line" hidden></div>
+    </form>
+  </section>
+
+  <section id="history" class="page">
+    <div id="employeePerformance" class="card" hidden>
+      <h3>My Monthly Performance</h3>
+      <label for="myPerformanceMonth">Month</label><input id="myPerformanceMonth" type="month">
+      <p id="myPerformanceResult" class="notice" role="status">Loading reports…</p>
+      <small lang="ta">Admin உறுதிப்படுத்திய எண்ணிக்கை ÷ இலக்கு × 100. Pending அல்லது திருப்பிய பதிவுகள் கணக்கில் சேராது.</small>
+    </div>
+    <div class="page-title"><h2>My History</h2></div>
+    <div id="employeeIssueHistory" class="card"><h3>Issue / return history</h3><div class="table-wrap"><table class="mobile-cards"><thead><tr><th>Date</th><th>Machine</th><th>SKU</th><th>Qty</th><th>Status / Action</th><th>Life</th></tr></thead><tbody id="issueHistoryRows"></tbody></table></div></div>
+    <div class="card"><h3>Saved Daily Reports</h3><div id="myApprovedReportCards" aria-live="polite"><p>Loading saved reports…</p></div></div>
+  </section>
+
+  <section id="notices" class="page">
+    <div class="page-title"><h2>Factory Notices</h2></div>
+    <div id="operatorNotices"></div>
+  </section>
+</main>
+<script>
+  document.querySelectorAll('.tabs button').forEach(button=>button.addEventListener('click',()=>{
+    document.querySelectorAll('.tabs button').forEach(item=>{item.classList.remove('active');item.removeAttribute('aria-current');});
+    document.querySelectorAll('main .page').forEach(page=>page.classList.remove('active'));
+    button.classList.add('active');
+    button.setAttribute('aria-current','page');
+    document.getElementById(button.dataset.page)?.classList.add('active');
+  }));
+</script>
+<script src="./firebase-config.js?v=production2"></script>
+<script>globalThis.SRU_V38_OPERATOR_LOGIN = true;
+if(globalThis.SRU_V38_RELEASE_APPROVED===true){
+ document.querySelectorAll('nav.tabs button').forEach(b=>{if(!['daily','history'].includes(b.dataset.page))b.remove();});
+ for(const id of ['issue','production','notices','employeeIssueHistory'])document.getElementById(id)?.remove();
+ document.querySelector('button[data-page="history"]').textContent='My Reports & Performance';
+ document.getElementById('reportSalary').closest('.field').hidden=true;
+ document.getElementById('globalStatus').textContent='Checking operator access and assigned jobs…';
+}</script>
+<script type="module" src="./live/operator-start.mjs?v=voice-handover2"></script>
+</body>
+</html>
