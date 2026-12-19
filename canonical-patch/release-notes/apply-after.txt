@@ -1,4 +1,9 @@
 dashboard.html
+operator-demo.html
 live/dashboard-start.mjs
-live/production-follow-up.css
-live/production-follow-up.mjs
+live/dashboard-data.mjs
+live/erp-assistant.mjs
+live/operator-start.mjs
+live/operator-form.mjs
+live/shift-notice.mjs
+live/shift-notice.css
