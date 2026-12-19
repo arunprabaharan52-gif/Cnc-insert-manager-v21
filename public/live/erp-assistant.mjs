@@ -33,22 +33,27 @@ const guide={
 const helpKind=q=>/planning|பிளானிங்|priority|queue|next job/.test(q)?'planning':/insert|இன்சர்ட்|stock/.test(q)?'insert':/approve|approval|அப்ரூவ்|pending/.test(q)?'approval':/follow.?up|ஃபாலோ|packing|பேக்கிங்/.test(q)?'follow':/voice|mic|மைக்|அடுத்த shift|handover|நோட்டிஃபிகேஷன்/.test(q)?'handover':/dashboard|டாஷ்போர்டு/.test(q)?'dashboard':/daily|report|ரிப்போர்ட்/.test(q)?'report':/running|ஓடுது|ஓடுகிறது/.test(q)?'run':/gauge|sr|கேஜ்/.test(q)?'gauge':/\bdc\b/.test(q)?'dc':/job file|ஹிஸ்டரி/.test(q)?'job':'software';
 export const examples=['இன்றைய Insert Stock எவ்வளவு? பெயர்களை சொல்லு','நேற்று Night Shift 5 CNC Production என்ன?','CNC-2 இப்ப என்ன Job ஓடுது?','Planning எப்படி பயன்படுத்துவது?','Next Shift voice note எப்படி அனுப்புவது?','BHEL PO 4120 Gauge','Hub Job File'];
 const insertWord=/(?:\binsert\b|இன்சர்ட்|இன்செர்ட்|இன்செட்|இன்செட்டு|இன்சர்ட்டு)/;
-const stockWord=/(?:\bstock\b|ஸ்டாக்|கையிருப்பு|மீதம்|balance|quantity|qty|எவ்வளவு|பெயர்)/;
+const stockWord=/(?:\bstock\b|ஸ்டாக்|கையிருப்பு|மீதம்|balance|quantity|qty|எவ்வளவு|பெயர்|\bvalue\b|வேல்யூ|மதிப்பு|ரூபாய்|amount)/;
+const valueWord=/(?:\bvalue\b|வேல்யூ|மதிப்பு|ரூபாய்|₹|amount|விலை)/;
 const wantsInsertStock=q=>insertWord.test(q)&&stockWord.test(q);
 export function insertStockSummary(model){
  const rows=(model?.stock||model?.inserts||[]).map(row=>({
   name:[row.sku||row.name,row.brand,row.grade,row.size].filter(Boolean).join(' · ')||'பெயர் பதிவு இல்லை',
   quantity:Number.isFinite(Number(row.remaining))?Math.max(0,Number(row.remaining)):0,
-  minimum:Number.isFinite(Number(row.min))?Math.max(0,Number(row.min)):0
+  minimum:Number.isFinite(Number(row.min))?Math.max(0,Number(row.min)):0,
+  unit:Number.isFinite(Number(row.unit??row.unitValue))?Math.max(0,Number(row.unit??row.unitValue)):0
  }));
- return {rows,total:rows.reduce((sum,row)=>sum+row.quantity,0)};
+ for(const row of rows)row.value=Math.round(row.quantity*row.unit*100)/100;
+ const calculated=rows.reduce((sum,row)=>sum+row.value,0),verified=Number(model?.amounts?.remaining?.value);
+ const value=Number.isFinite(verified)&&verified>=0?verified:Math.round(calculated*100)/100;
+ return {rows,total:rows.reduce((sum,row)=>sum+row.quantity,0),value};
 }
 const jobsFor=(q,model,po,customer)=>{
  const list=(model.workOrders||[]).filter(j=>!customer||j.companyId===customer.id);
  if(po)return list.filter(j=>poKey(j.poNumber)===poKey(po));
  return list.filter(j=>named(q,j.jobName)||named(q,j.drawingNo)||named(q,j.poNumber));
 };
-export function answerERP(text,model,{today=ist(),planning}={}){
+export function answerERP(text,model,{today=ist(),planning,context}={}){
  const q=normalize(text).slice(0,250);
  if(!q)return {hint:'PO எண், SR எண், Job பெயர் அல்லது Machine-ஐ எழுதுங்க.'};
  if(!model)return {hint:'ERP பதிவுகள் இன்னும் கிடைக்கவில்லை. மீண்டும் முயற்சி செய்யுங்க.'};
@@ -57,7 +62,7 @@ export function answerERP(text,model,{today=ist(),planning}={}){
  const dcRef=q.match(/\bdc(?:\s*[:#-]?\s*|[-_])([a-z0-9._/-]*\d[a-z0-9._/-]*)/i)?.[1]?.replace(/[-./_]+$/,'');
  const customer=(model.customers||[]).find(c=>named(q,c.name));
  const known=(model.workOrders||[]).some(j=>named(q,j.jobName)||named(q,j.drawingNo)||named(q,j.poNumber));
- if(wantsInsertStock(q))return {kind:'stock',...insertStockSummary(model)};
+ if(wantsInsertStock(q)||context?.kind==='stock'&&valueWord.test(q))return {kind:'stock',...insertStockSummary(model)};
  const isReport=/daily|report|shift|ரிப்போர்ட்|உற்பத்தி|நேற்று|நேத்து|எவ்வளவு.*ஓடி/.test(q);
  const isRun=/\brunning\b|ஓடுது|ஓடுகிறது|ஓடிட்டு|ஓடுற|கரண்ட்|இப்ப.*job|இப்ப.*ஜாப்/.test(q);
  const isDc=/\bdc\b|\bchallan\b/.test(q);
@@ -124,7 +129,7 @@ export function assistantSpeech(a){
  if(a?.hint)return a.hint;if(a?.help)return a.help.join('. ');
  if(a?.kind==='stock'){
   if(!a.rows?.length)return 'Insert Stock பதிவு எதுவும் இல்லை.';
-  return ['இன்றைய மொத்த Insert Stock '+a.total+' பீஸ்',...a.rows.map(row=>row.name+', '+row.quantity+' பீஸ்'+(row.quantity<=row.minimum?' Low Stock':''))].join('. ');
+  return ['இன்றைய மொத்த Insert Stock '+a.total+' பீஸ்','மீதமுள்ள Stock மதிப்பு ₹'+Number(a.value||0).toLocaleString('en-IN'),...a.rows.map(row=>row.name+', '+row.quantity+' பீஸ், மதிப்பு ₹'+Number(row.value||0).toLocaleString('en-IN')+(row.quantity<=row.minimum?' Low Stock':''))].join('. ');
  }
  if(Array.isArray(a?.reports)){
   const list=reportSummary(a);if(!list.some(x=>!x.missing))return 'இந்தத் தேர்வுக்கு Approved Production Report இல்லை.';
@@ -148,10 +153,10 @@ export function mountERPAssistant(d,host,{model,planning,allowed,openPage,openJo
  const output=e('div',null,'erp-assist-results');output.setAttribute('aria-live','polite');
  const samples=e('details');samples.append(e('summary','உதாரணங்கள்'),...examples.map(x=>btn(x,()=>{input.value=x;run();})));
  root.append(form,voiceBar,output,samples);host.replaceChildren(root);
- let recognition,lastAnswer='',listening=false,listenUntil=0,listenClock=0,restartClock=0,finishAfterEnd=false,spoken=[];
+ let recognition,lastAnswer='',lastResult=null,listening=false,listenUntil=0,listenClock=0,restartClock=0,finishAfterEnd=false,spoken=[];
  const resetMic=()=>{clearInterval(listenClock);clearTimeout(restartClock);mic.textContent='🎙️ கேளுங்கள்';};
  const cancelListening=()=>{listening=false;finishAfterEnd=false;resetMic();try{recognition?.abort?.();}catch{}recognition=null;};
- const clear=()=>{w.speechSynthesis?.cancel();cancelListening();output.replaceChildren();input.value='';lastAnswer='';read.disabled=copy.disabled=true;root.open=false;};
+ const clear=()=>{w.speechSynthesis?.cancel();cancelListening();output.replaceChildren();input.value='';lastAnswer='';lastResult=null;read.disabled=copy.disabled=true;root.open=false;};
  const text=x=>output.append(e('p',x));
  const preferredTamilVoice=()=>{
   const voices=w.speechSynthesis?.getVoices?.()||[];
@@ -230,9 +235,9 @@ export function mountERPAssistant(d,host,{model,planning,allowed,openPage,openJo
      btn('Print Job File பார்க்க',()=>open(()=>openJob(a.job.id,true))));
   }
   if(a.kind==='stock'){
-   output.append(e('h3','இன்றைய Insert Stock · மொத்தம் '+a.total+' பீஸ்'));
+   output.append(e('h3','இன்றைய Insert Stock · '+a.total+' பீஸ் · ₹'+Number(a.value||0).toLocaleString('en-IN')));
    if(!a.rows.length)text('Insert Stock பதிவு எதுவும் இல்லை.');
-   for(const item of a.rows){const row=e('article',null,'erp-assist-record');row.append(e('strong',item.name),e('p',item.quantity+' பீஸ்'+(item.quantity<=item.minimum?' · LOW STOCK':'')));output.append(row);}
+   for(const item of a.rows){const row=e('article',null,'erp-assist-record');row.append(e('strong',item.name),e('p',item.quantity+' பீஸ் · ₹'+Number(item.value||0).toLocaleString('en-IN')+(item.quantity<=item.minimum?' · LOW STOCK':'')));output.append(row);}
    output.append(btn('Insert Stock திற',()=>open(()=>openPage('Insert & CRM'))));
   }
   if(a.kind==='gauge'){
@@ -277,7 +282,7 @@ export function mountERPAssistant(d,host,{model,planning,allowed,openPage,openJo
    output.append(btn('Auto Planning திற',()=>open(()=>openPage('Job Master','jobPlanningAnchor'))));
   }
  }
- const run=(voice=false)=>{const answer=answerERP(input.value,model(),{planning:planning?.()});render(answer);lastAnswer=assistantSpeech(answer);read.disabled=copy.disabled=!lastAnswer;if(voice)speak(lastAnswer);};
+ const run=(voice=false)=>{const answer=answerERP(input.value,model(),{planning:planning?.(),context:lastResult});render(answer);lastResult=answer;lastAnswer=assistantSpeech(answer);read.disabled=copy.disabled=!lastAnswer;if(voice)speak(lastAnswer);};
  form.onsubmit=ev=>{ev.preventDefault();if(allowed())run();else clear();};
  root.ontoggle=()=>{if(root.open&&allowed())input.focus({preventScroll:true});};
  return {clear};

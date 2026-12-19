@@ -1,6 +1,6 @@
 import {productionRows,renderProductionFollowUp,followUpChange,todayIST} from './production-follow-up.mjs?v=job-flow1';
 import {queueKey,queueSlots,machineOrder} from './machine-planning-queue.mjs?v=machine-queue1';
-import {mountERPAssistant} from './erp-assistant.mjs?v=voice-assistant2';
+import {mountERPAssistant} from './erp-assistant.mjs?v=voice-assistant3';
 import {gaugeDcDocument,printGaugeNode} from './gauge-job-register.mjs';
 import {renderFinalDashboard} from './dashboard-final-ui.mjs?v=shift-output1';
 import {renderApprovedCards} from './approved-report-cards.mjs?v=insert-review-edge1';

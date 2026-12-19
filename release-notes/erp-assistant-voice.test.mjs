@@ -5,9 +5,10 @@ import {inboxPaths,noticeMatchesContext,noticeScope} from '../public/live/shift-
 
 const model={
   workOrders:[],customers:[],
+  amounts:{opening:{quantity:400,value:120000},remaining:{quantity:39,value:8170}},
   stock:[
-    {sku:'WNMG 080408',brand:'Sandvik',grade:'4325',size:'0.8',remaining:12,min:5},
-    {sku:'CNMG 120408',brand:'Tungaloy',grade:'T9125',size:'0.8',remaining:4,min:5}
+    {sku:'WNMG 080408',brand:'Sandvik',grade:'4325',size:'0.8',remaining:29,min:5,unit:200},
+    {sku:'CNMG 120408',brand:'Tungaloy',grade:'T9125',size:'0.8',remaining:10,min:5,unit:237}
   ],
   assistantApproved:[
     {date:'2026-12-18',shift:'B',name:'Vijay',pending:false,jobs:[{machine:'CNC-1',name:'HUB',target:100,actual:92,good:90,rejected:2}]},
@@ -19,12 +20,18 @@ const model={
 test('Tamil insert stock question returns live names and remaining quantities',()=>{
   const answer=answerERP('இன்றைய தேதியில் இன்செட்டு எவ்வளவு ஸ்டாக் இருக்குது? அதோட பேர் என்ன?',model,{today:'2026-12-19'});
   assert.equal(answer.kind,'stock');
-  assert.equal(answer.total,16);
-  assert.deepEqual(answer.rows.map(x=>x.quantity),[12,4]);
+  assert.equal(answer.total,39);
+  assert.equal(answer.value,8170);
+  assert.notEqual(answer.value,model.amounts.opening.value);
+  assert.deepEqual(answer.rows.map(x=>x.quantity),[29,10]);
   assert.match(assistantSpeech(answer),/WNMG 080408/);
   assert.match(assistantSpeech(answer),/CNMG 120408/);
-  assert.match(assistantSpeech(answer),/4 பீஸ் Low Stock/);
-  assert.equal(insertStockSummary(model).total,16);
+  assert.match(assistantSpeech(answer),/₹8,170/);
+  assert.equal(insertStockSummary(model).total,39);
+  assert.equal(insertStockSummary(model).value,8170);
+  const followup=answerERP('அதோட வேல்யூ எவ்வளவு?',model,{today:'2026-12-19',context:answer});
+  assert.equal(followup.kind,'stock');
+  assert.equal(followup.value,8170);
 });
 
 test('Tamil voice-style question resolves yesterday Night Shift five-CNC report',()=>{
