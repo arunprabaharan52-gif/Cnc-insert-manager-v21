@@ -1,6 +1,6 @@
 import {productionRows,renderProductionFollowUp,followUpChange,todayIST} from './production-follow-up.mjs?v=job-flow1';
 import {queueKey,queueSlots,machineOrder} from './machine-planning-queue.mjs?v=machine-queue1';
-import {mountERPAssistant} from './erp-assistant.mjs?v=voice-assistant3';
+import {mountERPAssistant} from './erp-assistant.mjs?v=voice-assistant2';
 import {gaugeDcDocument,printGaugeNode} from './gauge-job-register.mjs';
 import {renderFinalDashboard} from './dashboard-final-ui.mjs?v=shift-output1';
 import {renderApprovedCards} from './approved-report-cards.mjs?v=insert-review-edge1';
@@ -13,7 +13,7 @@ import {archiveActions} from './job-history.mjs?v=job-save-pdf1';
 import {showJobFile} from './job-file-ui.mjs?v=job-save-pdf1';
 import {saveQualityEntry} from './quality-register.mjs';
 import {registerGauge,moveGauges,saveGaugeRequirement,requestGauges,receiveRequestedGauge,matchingGauges,gaugeRequirementState,updateGaugeCustody} from './gauge-office.mjs';
-import {createJobMaster,repairMachineRoutes,saveJobRouting} from './job-master-live.mjs?v=machine-routing2';
+import {createJobMaster,updateJobDetails,repairMachineRoutes,saveJobRouting} from './job-master-live.mjs?v=job-edit-ops10';
 import {dashboardData,jobIntakeData} from './dashboard-data.mjs?v=machine-queue1';
 import {attachDashboardJobGlance} from './dashboard-job-glance.mjs?v=machine-planning1';
 import {jobPlanningRows,planningOverrideKey} from './job-planning.mjs?v=machine-queue1';
@@ -110,7 +110,7 @@ if(globalThis.SRU_V38_RELEASE_APPROVED === true){
       };
       globalThis.SRU_V38_DASHBOARD.connect({productionFollowUp:followApi,mountAssistant:(host,actions)=>mountERPAssistant(document,host,{...actions,allowed:()=>globalThis.CNCAuth?.currentRole()==='admin'&&firebase.auth().currentUser?.uid===user.uid,planning:()=>jobPlanningRows(C,state,Date.now())}),renderFinalDashboard:renderProductionDashboard,renderApprovedCards,jobHistory:args=>showJobFile({...args,api:archiveActions(ctx),documents:jobDocumentActions(ctx),uid:user.uid}),jobDocuments:jobDocumentActions(ctx),canAttachJobDoc,addCompany:raw=>quickAddCompany(ctx,raw),parsePoText,extractPoPdf,mountPoImport,saveJob:(raw,files)=>createJobMaster(ctx,raw,files),saveRouting:(id,operations,revision)=>saveJobRouting(ctx,id,operations,revision),
         savePlanningOverride,clearPlanningOverride,setNextJob,saveMachineQueue,getMachineQueue:machine=>queueSlots(state.settings?.planningOverrides?.[machine]?.[queueKey]),
-        matchingGauges,gaugeRequirementState,gaugeDcDocument:row=>gaugeDcDocument(document,row),printGaugeDc:row=>printGaugeNode(document,gaugeDcDocument(document,row)),updateGaugeCustody:raw=>updateGaugeCustody(ctx,raw),saveGaugeRequirement:raw=>saveGaugeRequirement(ctx,raw),requestGauges:raw=>requestGauges(ctx,raw),receiveRequestedGauge:raw=>receiveRequestedGauge(ctx,raw),registerGauge:raw=>registerGauge(ctx,raw),moveGauges:raw=>moveGauges(ctx,raw),saveQuality:raw=>saveQualityEntry(ctx,raw)});
+        matchingGauges,gaugeRequirementState,gaugeDcDocument:row=>gaugeDcDocument(document,row),printGaugeDc:row=>printGaugeNode(document,gaugeDcDocument(document,row)),updateGaugeCustody:raw=>updateGaugeCustody(ctx,raw),saveGaugeRequirement:raw=>saveGaugeRequirement(ctx,raw),requestGauges:raw=>requestGauges(ctx,raw),receiveRequestedGauge:raw=>receiveRequestedGauge(ctx,raw),registerGauge:raw=>registerGauge(ctx,raw),moveGauges:raw=>moveGauges(ctx,raw),saveQuality:raw=>saveQualityEntry(ctx,raw),updateJobDetails:(id,raw,revision)=>updateJobDetails(ctx,id,raw,revision)});
       let scheduled=false,jobScheduled=false,machineRepairStarted=false;
       const date=todayIST;
       const paths=['operatorData','publicMaster','inventory','stockLedger','issues','settings','productionBatches','reportSideTotals','workOrders','jobStatusRows','jobStatusSlots','jobNextPlans'];
