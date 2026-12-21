@@ -1,8 +1,8 @@
-import {mountShiftComposer,mountShiftInbox,noticeScope} from './shift-notice.mjs?v=voice-handover2';
-import {readMachineQueue} from './machine-planning-queue.mjs?v=running-select1';
-import {createReportBridge} from './firebase-report-bridge.mjs?v=machine-queue1';
-import {mountOperatorForm} from './operator-form.mjs?v=voice-handover2';
-import {writeMachineStatus,readMachineRoute} from './job-status.mjs?v=running-select1';
+import {mountShiftComposer,mountShiftInbox,noticeScope} from './shift-notice.mjs?v=voice-handover4';
+import {readMachineQueue} from './machine-planning-queue.mjs?v=planning-running-ops10-1';
+import {createReportBridge} from './firebase-report-bridge.mjs?v=emergency-pool1';
+import {mountOperatorForm} from './operator-form.mjs?v=emergency-pool1';
+import {writeMachineStatus,readMachineRoute} from './job-status.mjs?v=planning-running-ops10-1';
 import {operatorMonth} from './operator-month.mjs?v=daily-polish1';
 
 const status=document.getElementById('reportStatus');
@@ -19,7 +19,7 @@ if(!ready){
   try {
     for(const file of ['app','auth','database']) await load('https://www.gstatic.com/firebasejs/12.18.0/firebase-'+file+'-compat.js');
     for(const file of ['live/spark-compatible-core.js','access-control.js'])
-      await load(new URL('../'+file+(file.includes('spark-compatible-core')?'?v=long-cycle2':''),import.meta.url).href);
+      await load(new URL('../'+file+(file.includes('spark-compatible-core')?'?v=planning-running-ops10-1':''),import.meta.url).href);
   } catch {
     status.textContent='Firebase login could not load. No records have been sent.';
   }
