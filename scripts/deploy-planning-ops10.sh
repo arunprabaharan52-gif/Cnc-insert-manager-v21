@@ -4,11 +4,13 @@ set -euo pipefail
 project_id="sru-erp-v38"
 # Firebase CLI 15 supports Node 20–24. Cloud Shell currently starts Node 26,
 # where package scripts are blocked. Use the already-supported Node 24 runtime.
-export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
-if [[ -s "$NVM_DIR/nvm.sh" ]]; then
-  # shellcheck source=/dev/null
-  source "$NVM_DIR/nvm.sh"
-fi
+for nvm_script in "${NVM_DIR:-}/nvm.sh" "/usr/local/nvm/nvm.sh" "$HOME/.nvm/nvm.sh"; do
+  if [[ -n "$nvm_script" && -s "$nvm_script" ]]; then
+    # shellcheck source=/dev/null
+    source "$nvm_script"
+    break
+  fi
+done
 command -v nvm >/dev/null 2>&1 || { echo "Cloud Shell nvm is unavailable." >&2; exit 1; }
 nvm install 24 >/dev/null
 nvm use 24
