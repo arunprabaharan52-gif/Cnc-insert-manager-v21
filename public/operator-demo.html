@@ -105,7 +105,8 @@
             <div class="field"><label>Break minutes</label><input type="number" inputmode="numeric" min="0" value="0"></div>
             <div class="field"><label>Setup minutes</label><input type="number" inputmode="numeric" min="0" value="0"></div>
             
-            <div class="field"><label>Actual cycle (min:sec)</label><input type="text" inputmode="text" maxlength="12" placeholder="40 or 40:20"></div>
+            <div class="field"><label>Cycle Time Unit</label><select data-cycle-unit><option value="MINUTES">Minutes (min:sec)</option><option value="SECONDS">Seconds</option></select><small data-cycle-unit-help>Normal jobs: Minutes</small></div>
+            <div class="field"><label>Actual cycle (min:sec)</label><input type="text" inputmode="decimal" maxlength="12" placeholder="1:30 or 2.5"></div>
             <div class="field"><label>Produced Quantity</label><input type="number" inputmode="numeric" min="0" aria-label="Produced quantity"></div><div class="field"><label>Reject Quantity</label><input type="number" inputmode="numeric" min="0" aria-label="Reject quantity"></div>
           </div>
           <div class="summary-strip"><span>Net Run <b>—</b></span><span>Target <b>—</b></span><span>Produced <b>—</b></span><span>Performance <b>—</b></span></div>
@@ -113,7 +114,7 @@
           <div class="actions"><button type="button">+ Add Insert</button><button type="button">+ Add Job</button></div>
         </section>
       </div>
-      <details class="report-help"><summary>Shift Notes (Optional)</summary><div class="field"><label for="reportNote">Shift Note</label><textarea id="reportNote" maxlength="500"></textarea><small lang="ta" class="report-hint">டைப் செய்யலாம் அல்லது தமிழில் பேசி பதிவு செய்யலாம்.</small></div></details>
+      <details class="report-help"><summary>Shift Notes (Optional)</summary><div class="field"><label for="reportNote">Shift Note</label><textarea id="reportNote" maxlength="5000"></textarea><small lang="ta" class="report-hint">டைப் செய்யலாம் அல்லது தமிழில் பேசி பதிவு செய்யலாம்.</small></div></details>
       <div id="reportTotals" class="summary-strip"><span>Shift <b>—</b></span><span>Machine <b>—</b></span><span>Target <b>—</b></span><span>Produced <b>—</b></span><span>Achievement <b>—</b></span></div>
       <div id="reportStatus" class="notice" role="status">Checking account and report access…</div>
       <div class="actions report-submit"><button class="good" type="submit" disabled>Submit Daily Report</button></div>
@@ -156,6 +157,6 @@ if(globalThis.SRU_V38_RELEASE_APPROVED===true){
  document.getElementById('reportSalary').closest('.field').hidden=true;
  document.getElementById('globalStatus').textContent='Checking operator access and assigned jobs…';
 }</script>
-<script type="module" src="./live/operator-start.mjs?v=voice-handover2"></script>
+<script type="module" src="./live/operator-start.mjs?v=planning-running-ops10-1"></script>
 </body>
 </html>
