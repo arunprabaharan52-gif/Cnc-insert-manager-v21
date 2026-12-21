@@ -3,6 +3,7 @@ const readableShift=s=>['A','B'].includes(s);
 const formatMachine=m=>m==='ALL'?'All Machines':m.replace('-',' ');
 const approvedMime=/^audio\/(webm|ogg|mp4)$/;
 const limit=225000;
+const textLimit=20000;
 const safeId=/^[A-Za-z0-9_-]{1,180}$/;
 export function inboxPaths(machine,shift){
  if(!readableShift(shift))return [];
@@ -19,13 +20,13 @@ export function noticeMatchesContext(row,path,current){
 export function noticeScope({machine,shift,role,ownShift,batchId,index,jobName,side}){
  if(role==='admin'&&['ALL',...MACHINES].includes(machine)&&['ALL','A','B'].includes(shift))return {machine,shift};
  if(role==='operator'&&MACHINES.includes(machine)&&readableShift(ownShift)&&safeId.test(batchId||'')&&Number.isInteger(index)&&index>=0&&index<=3)
-  return {machine,shift:ownShift==='A'?'B':'A',batchId,index,jobName:String(jobName||'').trim().slice(0,120),side:Number.isInteger(side)&&side>=1&&side<=4?side:index+1};
+  return {machine,shift:ownShift==='A'?'B':'A',batchId,index,jobName:String(jobName||'').trim().slice(0,120),side:Number.isInteger(side)&&side>=1&&side<=10?side:index+1};
  throw Error('Select the Machine and Job before sending.');
 }
 const mimeOf=b=>String(b.type||'').split(';')[0].toLowerCase();
 export async function submitShiftNotice({write,scope,uid,id,timestamp,text='',blob}){
  text=String(text).trim();
- if(text.length>700)throw Error('Message is limited to 700 characters.');
+ if(text.length>textLimit)throw Error('Message is limited to '+textLimit+' characters.');
  if(!text&&!(blob?.size>0))throw Error('Record a voice note or type a message.');
  if(blob&&(!approvedMime.test(mimeOf(blob))||blob.size>limit||blob.size<1))throw Error('Voice note must be smaller than 220 KB. Record a shorter note.');
  const base='shiftMachineNotices/'+scope.machine+'/'+scope.shift;
@@ -51,11 +52,11 @@ export function mountShiftComposer({host,role,scopeFor,write,uid,timestamp,makeI
   const s=drop(d,'Shift',[['ALL','Both shifts'],['A','Shift A'],['B','Shift B']]);machine=m[1];shift=s[1];form.append(m[0],s[0]);
  }
  const context=element(d,'p'), note=element(d,'textarea'), controls=element(d,'div'), feedback=element(d,'p');
- feedback.setAttribute('role','status');note.placeholder='செய்தி / note';note.setAttribute('aria-label','Shift notice text');note.maxLength=700;note.rows=2;
- const record=but(d,'Record voice'),dictate=but(d,'தமிழ் Mic → Text'),clear=but(d,'Remove recording'),send=but(d,'Send notice');
+ feedback.setAttribute('role','status');note.placeholder='செய்தி / note';note.setAttribute('aria-label','Shift notice text');note.maxLength=textLimit;note.rows=2;
+ const record=but(d,'Record audio (max 40 sec)'),dictate=but(d,'தமிழ் Mic → Text'),clear=but(d,'Remove recording'),send=but(d,'Send notice');
  const player=element(d,'audio');player.controls=true;player.preload='none';player.hidden=clear.hidden=true;
  controls.className='actions';controls.append(record,dictate,clear,send);form.append(context,note,controls,player,feedback);
- let blob,url,recorder,timer,stream,heldScope,busy=false,cut=false,dictation;
+ let blob,url,recorder,timer,stream,heldScope,busy=false,cut=false,dictation,dictating=false,dictationRestart=0,dictationBase='';
  const Recognition=w.SpeechRecognition||w.webkitSpeechRecognition;if(!Recognition){dictate.disabled=true;dictate.textContent='Tamil text mic unavailable';}
  const getScope=()=>scopeFor(machine?.value,shift?.value);
  const label=s=>formatMachine(s.machine)+' · '+(s.shift==='ALL'?'Both shifts':'Shift '+s.shift);
@@ -87,24 +88,57 @@ export function mountShiftComposer({host,role,scopeFor,write,uid,timestamp,makeI
    recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
    recorder.onerror=()=>{cut=true;stopTracks();feedback.textContent='Recording failed. Type a note instead.';};
    recorder.onstop=()=>{
-    stopTracks();record.textContent='Record voice';
+    stopTracks();record.textContent='Record audio (max 40 sec)';
     const clip=new w.Blob(chunks,{type:recorder.mimeType||chunks[0]?.type||''});
     if(!cut&&clip.size&&clip.size<=limit&&approvedMime.test(mimeOf(clip))){
       blob=clip;url=w.URL.createObjectURL(blob);player.src=url;player.hidden=clear.hidden=false;feedback.textContent='Ready to preview or send.';
     }else if(!cut){discard();feedback.textContent='Record a shorter clip, or type a note.';}
     sync();
    };
-   recorder.start();record.textContent='Stop recording';feedback.textContent='Recording… max 40 sec';sync();
+   recorder.start();record.textContent='Stop audio';feedback.textContent='Audio recording… max 40 sec';sync();
    timer=setTimeout(()=>{if(recorder?.state==='recording')recorder.stop();},40000);
   }catch(error){stopTracks();feedback.textContent='Microphone unavailable: '+(error?.message||'type a note');sync();}
  };
+ const stopDictation=(message='Voice-to-text முடிந்தது. Text சரிபார்த்து Send notice அழுத்தவும்.')=>{
+  dictating=false;w.clearTimeout(dictationRestart);dictationRestart=0;
+  try{dictation?.stop?.();}catch{}
+  dictate.textContent='தமிழ் Mic → Text · Start';
+  feedback.textContent=message;
+ };
+ const startDictationSegment=()=>{
+  if(!dictating||!Recognition)return;
+  const r=new Recognition();dictation=r;r.lang='ta-IN';r.interimResults=true;r.continuous=true;r.maxAlternatives=1;
+  let finalWords='';
+  r.onstart=()=>{if(dictating){dictate.textContent='Mic OFF · End / Stop';feedback.textContent='தொடர்ந்து கேட்கிறது… இடைவெளி விட்டாலும் End / Stop அழுத்தும் வரை கேட்கும்.';}};
+  r.onresult=event=>{
+   let interim='';
+   for(let i=event.resultIndex;i<event.results.length;i++){
+    const words=(event.results[i][0]?.transcript||'').trim();if(!words)continue;
+    if(event.results[i].isFinal)finalWords+=(finalWords?' ':'')+words;else interim+=(interim?' ':'')+words;
+   }
+   const candidate=[dictationBase,finalWords,interim].filter(Boolean).join(' ').trim();
+   note.value=candidate.slice(0,textLimit);
+   note.dispatchEvent(new w.Event('input',{bubbles:true}));
+   if(candidate.length>=textLimit)stopDictation('20,000 எழுத்து limit முடிந்தது. இதை Send notice செய்து, அடுத்த பகுதியை புதிய notice-ஆக தொடங்குங்கள்.');
+  };
+  r.onerror=event=>{
+   if(['not-allowed','service-not-allowed','audio-capture'].includes(event.error)){
+    dictating=false;dictate.textContent='தமிழ் Mic → Text · Start';feedback.textContent='Microphone permission தேவை. Browser Settings-ல் Mic Allow செய்யவும்.';
+   }
+  };
+  r.onend=()=>{
+   if(!dictating){dictate.textContent='தமிழ் Mic → Text · Start';return;}
+   dictationBase=note.value.trim();feedback.textContent='சிறிய இடைவெளி… Mic மீண்டும் இணைகிறது.';
+   dictationRestart=w.setTimeout(startDictationSegment,650);
+  };
+  try{r.start();}catch{dictationRestart=w.setTimeout(startDictationSegment,650);}
+ };
+ dictate.textContent='தமிழ் Mic → Text · Start';
  dictate.onclick=()=>{
-  if(!Recognition)return;dictation?.abort?.();dictation=new Recognition();dictation.lang='ta-IN';dictation.interimResults=true;dictation.continuous=false;
-  dictation.onstart=()=>{dictate.textContent='கேட்கிறது…';feedback.textContent='தமிழில் message சொல்லுங்கள்.';};
-  dictation.onresult=event=>{let words='',final=false;for(let i=0;i<event.results.length;i++){words+=event.results[i][0].transcript+' ';final ||= event.results[i].isFinal;}note.value=words.trim().slice(0,700);if(final)feedback.textContent='Text சரிபார்த்து Send notice அழுத்தவும்.';};
-  dictation.onerror=()=>{feedback.textContent='Tamil voice text கிடைக்கவில்லை. Type அல்லது Record voice பயன்படுத்தவும்.';};
-  dictation.onend=()=>{dictate.textContent='தமிழ் Mic → Text';};
-  try{dictation.start();}catch{feedback.textContent='Mic ஏற்கனவே பயன்படுத்தப்படுகிறது.';}
+  if(!Recognition)return;
+  if(dictating){stopDictation();return;}
+  try{getScope();}catch(error){feedback.textContent=error?.message||'Select a Machine and Job.';return;}
+  dictation?.abort?.();dictationBase=note.value.trim();dictating=true;startDictationSegment();
  };
  clear.onclick=()=>{discard();sync();feedback.textContent='Recording removed.';};
  send.onclick=async()=>{
@@ -119,7 +153,7 @@ export function mountShiftComposer({host,role,scopeFor,write,uid,timestamp,makeI
    }catch(error){feedback.textContent='Not sent: '+(error?.message||'try again');}
    finally{busy=false;sync();}
  };
- w?.addEventListener('pagehide',()=>{cut=true;dictation?.abort?.();if(recorder?.state==='recording')recorder.stop();stopTracks();discard();},{once:true});
+ w?.addEventListener('pagehide',()=>{cut=true;dictating=false;w.clearTimeout(dictationRestart);dictation?.abort?.();if(recorder?.state==='recording')recorder.stop();stopTracks();discard();},{once:true});
  sync();return sync;
 }
 export function mountShiftInbox({host,shift,subscribe,fetchVoice}){
