@@ -62,17 +62,21 @@ const liveBar=(name,n)=>n==null?'<div>'+esc(name)+' <b style="float:right">—</
 const safeTable=(labels,rows)=>table(labels,rows.map(row=>row.map(esc)));
 const jobFileTypes='.pdf,.jpg,.jpeg,.png,.webp';
 const jobDocNames={po:'PO',drawing:'Drawing'};
+const operationLabels={1:'CNC Side 1',2:'CNC Side 2',3:'CNC Side 3',4:'CNC Side 4',5:'VMC Setting 1',6:'VMC Setting 2',7:'VMC Setting 3',8:'VTL Setting 1',9:'VTL Setting 2',10:'VTL Setting 3'};
+const operationLabel=n=>operationLabels[Number(n)]||('Operation '+n);
 function updateSavedJobs(){
   const saved=document.getElementById('liveSavedJobs');
   if(!saved)return;
   const rows=(intakeModel||model).workOrders;
   if(saved._workOrders===rows)return;
   saved._workOrders=rows;
-  saved.innerHTML=table(['Company','PO','Job','Drawing / Rev','Qty','Rate / pc','Routing','Files'],rows.map((row,i)=>[
+  saved.innerHTML=table(['Company','PO','Job','Drawing / Rev','Qty','Rate / pc','Routing','Actions'],rows.map((row,i)=>[
     ...[row.companyName,row.poNumber,row.jobName,[row.drawingNo,row.revision].filter(Boolean).join(' / '),row.quantity,row.unitRate==null?'—':price(row.unitRate)].map(esc),
-    row.routingState==='PENDING'?'<button type=button data-route-job="'+i+'">Allocate & Plan</button>':row.batchId?'<div>'+ (row.operations||[]).map(o=>esc('Side '+o.number+' → '+o.machine)).join('<br>') +'</div><small>Machine-wise Daily Report enabled</small><br><button type=button data-route-job="'+i+'">Edit Allocation</button>':'Saved',
+    row.routingState==='PENDING'?'<button type=button data-route-job="'+i+'">Allocate & Plan</button>':row.batchId?'<div>'+ (row.operations||[]).map(o=>esc(operationLabel(o.number)+' → '+o.machine)).join('<br>') +'</div><small>Machine-wise Daily Report enabled</small><br><button type=button data-route-job="'+i+'">Edit Allocation</button>':'Saved',
+    '<button type="button" data-edit-job="'+i+'">Edit Job</button> '+
     '<button type="button" data-job-files="'+i+'">Files</button>']));
   for(const b of saved.querySelectorAll('[data-route-job]'))b.onclick=()=>openJobRouting(rows[Number(b.dataset.routeJob)]);
+  for(const b of saved.querySelectorAll('[data-edit-job]'))b.onclick=()=>openJobEdit(rows[Number(b.dataset.editJob)]);
   for(const b of saved.querySelectorAll('[data-job-files]'))b.onclick=()=>openSavedJobFiles(rows[Number(b.dataset.jobFiles)]);
 }
 const planningMachines=['CNC-1','CNC-2','CNC-3','CNC-4','CNC-5','VMC-1','VTL-1'];
@@ -89,7 +93,7 @@ function updateJobPlanning(){
   const current=rows.find(row=>row.liveRun);
   const clock=minutes=>{if(!Number.isFinite(minutes))return '—';const seconds=Math.round(minutes*60);return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');};
   const duration=minutes=>Math.floor(minutes/60)+'h '+String(minutes%60).padStart(2,'0')+'m';
-  const jobLabel=row=>row.jobName+' · S'+row.side+(row.poNumber?' · PO '+row.poNumber:'');
+  const jobLabel=row=>row.jobName+' · '+operationLabel(row.side)+(row.poNumber?' · PO '+row.poNumber:'');
   const clockBody=row=>row.cycleMinutes==null?'Cycle needed':clock(row.cycleMinutes)+' / pc';
   const slotPreview=value=>{
     const row=available.find(x=>x.planningKey===value);
@@ -179,6 +183,29 @@ function openSavedJobFiles(row){
   refresh().catch(()=>{list.textContent='Could not load files. Reopen Files to try again.';});
   target.scrollIntoView?.({block:'nearest'});
 }
+function openJobEdit(row){
+  const target=document.getElementById('liveJobRouting');
+  if(!target||!row||!liveActions?.updateJobDetails)return;
+  document.getElementById('liveSavedJobDocs')?.replaceChildren();
+  target.innerHTML=`<section><h3>Edit Job Details</h3><form><div class=grid>
+    <label>PO Number<input name=poNumber required maxlength=80 value="${esc(row.poNumber)}"></label>
+    <label>Job Name<input name=jobName required maxlength=120 value="${esc(row.jobName)}"></label>
+    <label>Drawing Number<input name=drawingNo required maxlength=100 value="${esc(row.drawingNo)}"></label>
+    <label>Revision<input name=revision maxlength=30 value="${esc(row.revision||'')}"></label>
+    <label>Part Number<input name=partNo required maxlength=100 value="${esc(row.partNo||row.drawingNo)}"></label>
+    <label>Authorized Quantity<input name=quantity required type=number min=1 step=1 value="${esc(row.quantity)}"></label>
+    <label>Rate ₹ / pc<input name=unitRate type=number min=0 step=.01 value="${esc(row.unitRate??'')}"></label>
+    </div><div class=route-actions><button type=submit>Save Job Changes</button><button type=button data-cancel>Cancel</button></div><p role=status></p></form></section>`;
+  const form=target.querySelector('form'),status=form.querySelector('[role=status]'),save=form.querySelector('[type=submit]');
+  form.querySelector('[data-cancel]').onclick=()=>target.replaceChildren();
+  form.onsubmit=async event=>{
+    event.preventDefault();save.disabled=true;status.textContent='Saving…';
+    const f=new FormData(form),raw=Object.fromEntries(['poNumber','jobName','drawingNo','revision','partNo','quantity','unitRate'].map(k=>[k,f.get(k)]));
+    try{await liveActions.updateJobDetails(row.id,raw,row.detailsRevision||0);status.textContent='Job details updated successfully.';}
+    catch(error){status.textContent='Update failed: '+error.message;save.disabled=false;}
+  };
+  target.scrollIntoView?.({block:'nearest'});
+}
 function openJobRouting(row){
   const target=document.getElementById('liveJobRouting');
   if(!row||!target||!liveActions?.saveRouting)return;
@@ -191,9 +218,9 @@ function openJobRouting(row){
   const opts=(intakeModel||model).machines.map(m=>'<option value="'+esc(m.machine)+'">'+esc(m.machine)+'</option>').join('');
   const existing=row.operations||[];
   const ops=(previous)=>{
-    if(list.children.length===4)return;
+    if(list.children.length===10)return;
     const n=list.children.length+1, div=document.createElement('div');div.className='route-side';
-    div.innerHTML=`<h4>Machine Route ${n}</h4><div class=grid><label>Side<select name=side${n} required>${[1,2,3,4].map(side=>'<option value="'+side+'">Side '+side+'</option>').join('')}</select></label><label>Machine<select name=machine${n} required><option value="">Select</option>${opts}</select></label>
+    div.innerHTML=`<h4>Machine Route ${n}</h4><div class=grid><label>Operation<select name=side${n} required>${Object.entries(operationLabels).map(([value,label])=>'<option value="'+value+'">'+esc(label)+'</option>').join('')}</select></label><label>Machine<select name=machine${n} required><option value="">Select</option>${opts}</select></label>
       <label>Initial Cycle Estimate (optional)<input name=cycle${n} type=number min=0 step=.01 inputmode=decimal placeholder="0 for new / first trial"><small>புதிய Job என்றால் 0. Operator measured cycle பதிவு செய்த பிறகு Admin உறுதி செய்வார்.</small></label>
       <label>Setup (min)<input name=setup${n} type=number min=0 step=1 inputmode=numeric value=0></label>
       <label>RPM<input name=rpm${n} type=number min=1 max=100000 step=1 inputmode=numeric required></label>
@@ -210,7 +237,9 @@ function openJobRouting(row){
       for(const [field,key] of Object.entries({machine:'machine',cycle:'cycleMinutes',setup:'setupMinutes',rpm:'rpm',rate:'customerRate'}))
         div.querySelector('[name='+field+n+']').value=previous[key]??'';
     }
-    add.disabled=list.children.length===4;
+    const sideSelect=div.querySelector('[name=side'+n+']'),machineSelect=div.querySelector('[name=machine'+n+']');
+    sideSelect.onchange=()=>{const value=Number(sideSelect.value);if(value>=5&&value<=7)machineSelect.value='VMC-1';if(value>=8&&value<=10)machineSelect.value='VTL-1';};
+    add.disabled=list.children.length===10;
   };
   add.onclick=ops;form.querySelector('.close-routing').onclick=()=>{target.replaceChildren();document.getElementById('liveSavedJobs')?.scrollIntoView?.({block:'nearest'});};if(existing.length)existing.forEach(ops);else ops();
   form.onsubmit=async e=>{
@@ -428,7 +457,7 @@ function showLiveGauges(){
     }
     const jobs=(model.workOrders||[]).filter(j=>j.companyId===selected()||j.companyName===model.customers.find(c=>c.id===selected())?.name);
     const rows=reqs.map(r=>{const {matches,status}=liveActions.gaugeRequirementState(r,model.gauges,requests,model.date);return {r,status,matches};});
-    flow.innerHTML=(mode==='check'?'<form id=gReqForm><label>Job / Drawing<select name=workOrderId required><option value="">Select Job</option>'+jobs.map(j=>'<option value="'+esc(j.id)+'">'+esc(j.jobName+' · '+j.drawingNo)+'</option>').join('')+'</select></label><div class=grid><label>Side<select name=side>'+[1,2,3,4].map(x=>'<option>'+x+'</option>').join('')+'</select></label><label>Gauge Name<input name=name required></label><label>Type<select name=type><option>PLUG</option><option>RING</option><option>OTHER</option></select></label><label>Size<input name=size required></label><label>Tolerance<input name=tolerance required></label></div><button>Save Requirement</button></form>':'')+
+    flow.innerHTML=(mode==='check'?'<form id=gReqForm><label>Job / Drawing<select name=workOrderId required><option value="">Select Job</option>'+jobs.map(j=>'<option value="'+esc(j.id)+'">'+esc(j.jobName+' · '+j.drawingNo)+'</option>').join('')+'</select></label><div class=grid><label>Operation<select name=side>'+Array.from({length:10},(_,i)=>'<option>'+(i+1)+'</option>').join('')+'</select></label><label>Gauge Name<input name=name required></label><label>Type<select name=type><option>PLUG</option><option>RING</option><option>OTHER</option></select></label><label>Size<input name=size required></label><label>Tolerance<input name=tolerance required></label></div><button>Save Requirement</button></form>':'')+
       table(['Pick','Gauge','PO / Drawing','Status / SR'],rows.map(({r,status,matches})=>['<input type=checkbox value="'+esc(r.id)+'" '+(status!=='MISSING'?'disabled':'')+'>',esc(r.name+' · '+r.size+' · '+r.tolerance),esc([r.poNumber,r.drawingNo,'Side '+r.side].filter(Boolean).join(' / ')),'<span data-req-status="'+esc(r.id)+'">'+esc(status+(matches.length?' · '+matches.map(g=>'SR '+g.serial).join(', '):''))+'</span>']))+
       (mode==='request'?'<button id=gSendRequest>Prepare Request</button><textarea id=gShareText readonly placeholder="Request message"></textarea><button id=gShare type=button>Share on WhatsApp</button><label>Previously prepared requests<select id=gOldRequest><option value="">Select Request</option>'+requests.map(q=>'<option value="'+esc(q.id)+'">'+esc(q.id+' · '+q.date)+'</option>').join('')+'</select></label>':'');
     const f=flow.querySelector('#gReqForm');if(f){
@@ -687,4 +716,4 @@ primaryPages.filter(p=>(liveDashboard||p!=='Admin Task Board')&&(!inV38Portal||p
 if(location.hash==='#insert-inventory') activePage='Insert & CRM';
 markActive();
 if(liveDashboard){document.querySelector('main > .notice').textContent='Production பதிவுகள் ஏற்றப்படுகின்றன…';showLive();}else{document.querySelector('main > .notice').textContent='Preview mode · live Firebase மாற்றப்படாது.';show(activePage);}
-</script><script type="module" src="./live/dashboard-start.mjs?v=voice-assistant3"></script></body></html>
+</script><script type="module" src="./live/dashboard-start.mjs?v=voice-assistant1"></script></body></html>
