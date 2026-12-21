@@ -2,7 +2,9 @@
 set -euo pipefail
 
 project_id="sru-erp-v38"
-cli=(npx --yes firebase-tools@15.38.1)
+# New npm/npx releases no longer reliably infer the `firebase` binary from
+# the `firebase-tools` package name. Select the package and binary explicitly.
+cli=(npx --yes --package=firebase-tools@15.38.1 firebase)
 
 "${cli[@]}" database:get /.settings/rules --project "$project_id" > database.rules.json
 node scripts/extend-operation-rules.cjs database.rules.json
