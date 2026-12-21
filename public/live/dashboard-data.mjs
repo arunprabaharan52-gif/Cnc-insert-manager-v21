@@ -2,7 +2,7 @@ import {rotationReceiptsFor,machineRotationReceiptsFor} from './scoped-rotation-
 import {finalDashboardData} from './dashboard-final-data.mjs?v=shift-output1';
 import {approvedCardModel,approvedJobCardFigures,recoverApprovedInsertUsage,recoverApprovedEdgeSnapshot} from './approved-report-cards.mjs?v=linked-edge1';
 import {approvedMachineMargin,approvedProductionSummary,machineMarginLabel} from './approved-machine-margin.mjs?v=profit-cycle-edge2';
-import {jobPlanningRows} from './job-planning.mjs?v=machine-queue1';
+import {jobPlanningRows} from './job-planning.mjs?v=planning-running-ops10-1';
 // All inputs are snapshots of the *independent* V38 database. No demo fallback.
 // Only approved reports in operatorData feed production totals; turnover comes
 // from explicitly confirmed invoice totals, never from the production estimate.
