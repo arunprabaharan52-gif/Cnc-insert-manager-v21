@@ -2,15 +2,11 @@
 set -euo pipefail
 
 project_id="sru-erp-v38"
-# Cloud Shell can ship an `npx` wrapper that prints a notice without executing
-# the selected package. Install inside this temporary clone and invoke the
-# package binary directly. Nothing is installed globally.
-if command -v firebase >/dev/null 2>&1; then
-  cli=(firebase)
-else
-  npm install --no-save --no-audit --no-fund firebase-tools@15.38.1
-  cli=(./node_modules/.bin/firebase)
-fi
+# Cloud Shell can expose `npx` and `firebase` shims that print a notice without
+# running the CLI. Always install inside this temporary clone and invoke the
+# real package binary directly. Nothing is installed globally.
+npm install --no-save --no-audit --no-fund firebase-tools@15.38.1
+cli=(./node_modules/.bin/firebase)
 
 "${cli[@]}" database:get /.settings/rules --project "$project_id" > database.rules.json
 node scripts/extend-operation-rules.cjs database.rules.json
