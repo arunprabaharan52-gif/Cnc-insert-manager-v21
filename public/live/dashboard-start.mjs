@@ -1,5 +1,5 @@
 import {productionRows,renderProductionFollowUp,followUpChange,todayIST} from './production-follow-up.mjs?v=job-flow1';
-import {queueKey,queueSlots,machineOrder} from './machine-planning-queue.mjs?v=machine-queue1';
+import {queueKey,queueSlots,machineOrder} from './machine-planning-queue.mjs?v=planning-running-ops10-1';
 import {mountERPAssistant} from './erp-assistant.mjs?v=voice-assistant2';
 import {gaugeDcDocument,printGaugeNode} from './gauge-job-register.mjs';
 import {renderFinalDashboard} from './dashboard-final-ui.mjs?v=shift-output1';
@@ -16,7 +16,7 @@ import {registerGauge,moveGauges,saveGaugeRequirement,requestGauges,receiveReque
 import {createJobMaster,updateJobDetails,repairMachineRoutes,saveJobRouting} from './job-master-live.mjs?v=job-edit-ops10';
 import {dashboardData,jobIntakeData} from './dashboard-data.mjs?v=machine-queue1';
 import {attachDashboardJobGlance} from './dashboard-job-glance.mjs?v=machine-planning1';
-import {jobPlanningRows,planningOverrideKey} from './job-planning.mjs?v=machine-queue1';
+import {jobPlanningRows,planningOverrideKey} from './job-planning.mjs?v=planning-running-ops10-1';
 const status=document.querySelector('main > .notice');
 const load=src=>new Promise((resolve,reject)=>{
   const script=document.createElement('script');
@@ -29,7 +29,7 @@ if(globalThis.SRU_V38_RELEASE_APPROVED === true){
     const sdk=file=>load('https://www.gstatic.com/firebasejs/12.18.0/firebase-'+file+'-compat.js');
     await sdk('app');
     await Promise.all([sdk('auth'),sdk('database')]);
-    for(const file of ['live/spark-compatible-core.js','access-control.js']) await load(new URL('../'+file+(file.includes('spark-compatible-core')?'?v=insert-review-edge1':''),import.meta.url).href);
+    for(const file of ['live/spark-compatible-core.js','access-control.js']) await load(new URL('../'+file+(file.includes('spark-compatible-core')?'?v=planning-running-ops10-1':''),import.meta.url).href);
     await CNCAuth.requireRole('admin',async ({db,user})=>{
       const C=globalThis.CNCV37, root=db.ref('cncManager'), state={};
       const ctx={root,uid:user.uid,now:firebase.database.ServerValue.TIMESTAMP,core:C,makeId:prefix=>C.safeKey(C.newId(prefix))};
