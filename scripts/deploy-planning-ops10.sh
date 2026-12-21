@@ -14,7 +14,10 @@ done
 command -v nvm >/dev/null 2>&1 || { echo "Cloud Shell nvm is unavailable." >&2; exit 1; }
 nvm install 24 >/dev/null
 nvm use 24
-cli=(npx --yes firebase-tools@15.38.1)
+cli=(npm exec --yes --package=firebase-tools@15.38.1 -- firebase)
+
+echo "Firebase CLI version:"
+"${cli[@]}" --version
 
 "${cli[@]}" database:get /.settings/rules --project "$project_id" > database.rules.json
 node scripts/extend-operation-rules.cjs database.rules.json
