@@ -2,11 +2,17 @@
 set -euo pipefail
 
 project_id="sru-erp-v38"
-# Cloud Shell can expose `npx` and `firebase` shims that print a notice without
-# running the CLI. Always install inside this temporary clone and invoke the
-# real package binary directly. Nothing is installed globally.
-npm install --no-save --no-audit --no-fund firebase-tools@15.38.1
-cli=(./node_modules/.bin/firebase)
+# Firebase CLI 15 supports Node 20–24. Cloud Shell currently starts Node 26,
+# where package scripts are blocked. Use the already-supported Node 24 runtime.
+export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+if [[ -s "$NVM_DIR/nvm.sh" ]]; then
+  # shellcheck source=/dev/null
+  source "$NVM_DIR/nvm.sh"
+fi
+command -v nvm >/dev/null 2>&1 || { echo "Cloud Shell nvm is unavailable." >&2; exit 1; }
+nvm install 24 >/dev/null
+nvm use 24
+cli=(npx --yes firebase-tools@15.38.1)
 
 "${cli[@]}" database:get /.settings/rules --project "$project_id" > database.rules.json
 node scripts/extend-operation-rules.cjs database.rules.json
