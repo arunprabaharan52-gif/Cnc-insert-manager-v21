@@ -8,7 +8,7 @@ import {edgeDisplayRows,rotationReceipt} from './insert-edge-display.mjs?v=edge-
 import {insertPickRows,pickOptions} from './insert-quick-pick.mjs';
 import {TOOL_POSITIONS,namedPosition,positionLabel} from './insert-positions.mjs';
 import {workChoices,suggestedWork,progressText,fixedCycle,cycleInput,SCRAP_REASONS,scrapDelay} from './operator-quick-entry.mjs';
-import {addTamilMic,assertConfirmedVoiceScope} from './tamil-dictation.mjs?v=voice-capture3';
+import {addTamilMic,assertConfirmedVoiceScope} from './tamil-dictation.mjs?v=voice-capture4';
 import {addDelayReasonTools} from './operator-delay-reasons.mjs?v=delay-reasons1';
 import {projectClose} from './job-auto-close.mjs';
 import {entryMinutes,machineShiftMinutes,parseCycle,parseCycleSeconds,CYCLE_INPUT_HELP} from './operator-report.mjs?v=report-machine-side1';
@@ -138,9 +138,17 @@ export async function mountOperatorForm({document,bridge,today,watch,machineStat
       breakMinutes:field(card,'Break minutes').value,setupMinutes:field(card,'Setup minutes').value,scrapMinutes:qs(card,'[data-scrap-minutes]').value};
   };
   const hm=minutes=>Math.floor(minutes/60)+'h '+String(minutes%60).padStart(2,'0')+'m';
-  function normalizeCycleField(el){
-    const seconds=parseCycleSeconds(el.value);
-    if(Number.isFinite(seconds))el.value=cycleInput(seconds);
+  const cycleUnit=card=>qs(card,'[data-cycle-unit]')?.value==='SECONDS'?'SECONDS':'MINUTES';
+  const cycleEntry=(card,value=field(card,'Actual cycle (min:sec)').value)=>{
+    const raw=String(value??'').trim();
+    if(cycleUnit(card)!=='SECONDS'||!/^\d+(?:\.\d+)?$/.test(raw))return raw;
+    const seconds=Number(raw);
+    return seconds>0?cycleInput(Math.round(seconds)):raw;
+  };
+  const cycleDisplay=(card,seconds)=>cycleUnit(card)==='SECONDS'?String(Math.round(seconds)):cycleInput(seconds);
+  function normalizeCycleField(el,card=el.closest('section')){
+    const seconds=parseCycleSeconds(cycleEntry(card,el.value));
+    if(Number.isFinite(seconds))el.value=cycleDisplay(card,seconds);
   }
   function refreshTiming(){
     const rows=[];
@@ -158,7 +166,7 @@ export async function mountOperatorForm({document,bridge,today,watch,machineStat
         const timing=entryMinutes(clock);
         const stopped=Number(qs(card,'[data-stop-minutes]').value)||0;
         const actualField=field(card,'Actual cycle (min:sec)'), hint=actualField.parentElement.querySelector('small');
-        const cycleSeconds=parseCycleSeconds(actualField.value), cycle=cycleSeconds/60;
+        const cycleSeconds=parseCycleSeconds(cycleEntry(card,actualField.value)), cycle=cycleSeconds/60;
         const standard=fixedCycle(op,date.value);
         const reference=standard||(cycleSeconds>0?cycleSeconds:0);
         actualField.setAttribute('aria-invalid',String(!!actualField.value.trim()&&!Number.isFinite(cycleSeconds)));
@@ -245,6 +253,14 @@ export async function mountOperatorForm({document,bridge,today,watch,machineStat
       }
     }
     const job=field(card,'Job / Drawing'), side=field(card,'Machine / Side');
+    const emergencyBox=document.createElement('div');emergencyBox.className='field-note';
+    const emergencyLabel=document.createElement('label'),emergencyToggle=document.createElement('input');
+    emergencyToggle.type='checkbox';emergencyToggle.dataset.emergencySide='';
+    emergencyLabel.append(emergencyToggle,' Emergency / Unplanned Side');
+    const emergencyReason=document.createElement('input');emergencyReason.type='text';emergencyReason.maxLength=200;
+    emergencyReason.placeholder='Reason: urgent delivery / Side balance high';emergencyReason.dataset.emergencyReason='';emergencyReason.hidden=true;
+    const emergencyHelp=document.createElement('small');emergencyHelp.textContent='இந்த மெஷினில் திட்டமிடாத Side-ஐ அவசரமாக ஓட்டலாம். எல்லா மெஷின் quantity-யும் ஒரே Side total-ல் சேரும்.';
+    emergencyBox.append(emergencyLabel,emergencyReason,emergencyHelp);side.parentElement.after(emergencyBox);
     const heading=qs(card,'h3'), description=qs(card,'.page-title .muted'), badge=qs(card,'.page-title .pill');
     const drawingButton=document.createElement('button');drawingButton.type='button';drawingButton.textContent='📄 View Drawing';drawingButton.hidden=true;
     description.after(drawingButton);
@@ -308,6 +324,11 @@ export async function mountOperatorForm({document,bridge,today,watch,machineStat
         const key=selectedKey();
         if(key===lastKey)return;lastKey=key;
         const order=++seq;
+        if(selectedOperation()?.emergency){
+          live.hidden=true;control.hidden=false;
+          status.textContent='Emergency / Unplanned run · Daily Report Save செய்ததும் இந்த quantity அதே Side total-ல் சேரும்.';
+          return;
+        }
         live.hidden=!job.value||!side.value;control.hidden=live.hidden;
         if(live.hidden)return;
         status.textContent='Loading latest status…';good.value='';cycle.value='';cycleEdited=false;setup.value='0';
@@ -316,8 +337,8 @@ export async function mountOperatorForm({document,bridge,today,watch,machineStat
           if(order!==seq)return;
           const op=selectedOperation();
           good.value=String(Math.max(row?.goodDone||0,op?.completedQty||0));
-          const measured=row?.seconds||parseCycleSeconds(field(card,'Actual cycle (min:sec)').value)||Math.round((op?.lastReportedCycle||op?.actualCycleMinutes||op?.cycleMinutes||0)*60);
-          if(measured&&!cycleEdited)cycle.value=cycleInput(measured);
+          const measured=row?.seconds||parseCycleSeconds(cycleEntry(card))||Math.round((op?.lastReportedCycle||op?.actualCycleMinutes||op?.cycleMinutes||0)*60);
+          if(measured&&!cycleEdited)cycle.value=cycleDisplay(card,measured);
           setup.value=String(row?.setup||0);
           status.textContent=row?.stage==='REVIEW'?'Awaiting Admin verification.':row?(row.stage==='RUNNING'?'Running · ':'Paused · ')+row.goodDone+' good pcs.':'Job selected. வேலை ஆரம்பித்தால் Set Running அழுத்துங்க.';
         }catch(error){if(order===seq)status.textContent=error?.message||'Running நிலையைப் படிக்க முடியவில்லை.';}
@@ -359,8 +380,8 @@ export async function mountOperatorForm({document,bridge,today,watch,machineStat
           busy=true;qsa(buttons,'button').forEach(x=>x.disabled=true);
           status.textContent='Saving status…';
           try{
-            const actual=field(card,'Actual cycle (min:sec)').value.trim();
-            const seconds=parseCycleSeconds((cycleEdited&&cycle.value.trim())||(!cycleEdited&&actual)||cycle.value||actual);
+            const actual=cycleEntry(card);
+            const seconds=parseCycleSeconds(cycleEntry(card,(cycleEdited&&cycle.value.trim())||(!cycleEdited&&actual)||cycle.value||actual));
             if(action==='RUN'&&!Number.isFinite(seconds))throw Error('Measured Cycle: '+CYCLE_INPUT_HELP);
             const entry={batchId:job.value,side:Number(side.value),machine:selectedOperation()?.machine,action,good:good.value===''?NaN:Number(good.value),
               seconds:Number.isFinite(seconds)?seconds:0,setup:Number(setup.value||0)};
@@ -376,11 +397,11 @@ export async function mountOperatorForm({document,bridge,today,watch,machineStat
       }
       let selectionRequest=0, selectionQueue=Promise.resolve();
       card.activateSelectedRun=async(options={})=>{
-        if(date.value!==today()||usingManaged()||!selectedOperation())return;
+        if(date.value!==today()||usingManaged()||!selectedOperation()||selectedOperation()?.emergency)return;
         const key=selectedKey(),request=++selectionRequest;
         ++seq;
-        const actual=field(card,'Actual cycle (min:sec)').value.trim();
-        const hintSeconds=parseCycleSeconds((cycleEdited&&cycle.value.trim())||actual||cycle.value);
+        const actual=cycleEntry(card);
+        const hintSeconds=parseCycleSeconds(cycleEntry(card,(cycleEdited&&cycle.value.trim())||actual||cycle.value));
         const entry={batchId:job.value,side:Number(side.value),machine:selectedOperation().machine,action:'SELECT',...options,
           ...(Number.isFinite(hintSeconds)?{cycleHint:hintSeconds}:{})};
         nextHint.replaceChildren();status.textContent='Saving selected Job…';
@@ -388,7 +409,7 @@ export async function mountOperatorForm({document,bridge,today,watch,machineStat
           const next=selectionQueue.then(()=>request===selectionRequest&&selectedKey()===key?machineStatus.save(entry):null);
           selectionQueue=next.catch(()=>null);
           const saved=await next;
-          if(saved&&request===selectionRequest&&selectedKey()===key){good.value=String(saved.goodDone);if(!cycleEdited&&saved.seconds)cycle.value=cycleInput(saved.seconds);status.textContent='Running · '+saved.goodDone+' good pcs.';}
+          if(saved&&request===selectionRequest&&selectedKey()===key){good.value=String(saved.goodDone);if(!cycleEdited&&saved.seconds)cycle.value=cycleDisplay(card,saved.seconds);status.textContent='Running · '+saved.goodDone+' good pcs.';}
         }catch(e){if(request===selectionRequest&&selectedKey()===key)status.textContent=e.message||'Machine status not saved.';}
       };
     }
@@ -696,7 +717,7 @@ export async function mountOperatorForm({document,bridge,today,watch,machineStat
       const confirmedOut=timing?String(Math.floor(timing.outMinutes/60)).padStart(2,'0')+':'+String(timing.outMinutes%60).padStart(2,'0'):'';
       try{
         const result=projectClose({total:Number(b.targetQty),earlier:Number(b.targetQty)-entryBalance+prior,
-          current:Number(actual),actualOut:confirmedOut,cycle:parseCycle(field(card,'Actual cycle (min:sec)').value)});
+          current:Number(actual),actualOut:confirmedOut,cycle:parseCycle(cycleEntry(card))});
         if(!timing){
           if(result.reached||force)info.textContent='Enter actual In and Out times to close this entry.';
           return;
@@ -1174,7 +1195,22 @@ export async function mountOperatorForm({document,bridge,today,watch,machineStat
       if(machineCount.value==='2'&&index<=2)return [index===1?headerMachine.value:secondMachine.value].filter(Boolean);
       return chosen();
     }
-    const jobOptions=()=>allowed.filter(b=>values(b.operations).some(o=>cardMachines().some(m=>sameMachine(m,o.machine))));
+    const emergencyMode=()=>emergencyToggle.checked;
+    const actualEmergencyMachine=()=>cardMachines().length===1?cardMachines()[0]:'';
+    const sideFinished=o=>Number(o?.remainingQty)===0||String(o?.state||'').toUpperCase()==='COMPLETE';
+    const emergencyEligible=(batch,o)=>{
+      if(!o||Number(o.remainingQty)<=0)return false;
+      const prior=values(batch?.operations).filter(row=>Number(row.number)<Number(o.number));
+      return Number(o.number)===1||Number(o.approvedQty)>0||prior.every(sideFinished);
+    };
+    const availableOperations=batch=>{
+      if(!emergencyMode())return values(batch?.operations).filter(o=>cardMachines().some(m=>sameMachine(m,o.machine)));
+      const machine=actualEmergencyMachine();
+      if(!machine)return [];
+      return values(batch?.operations).filter(o=>emergencyEligible(batch,o)).map((o,index)=>({...o,
+        machine,plannedMachine:o.machine,emergency:true,routeIndex:index}));
+    };
+    const jobOptions=()=>allowed.filter(b=>availableOperations(b).length);
     let boundMachine='';
     function syncJobs(){
       card.hidden=card.dataset.dedicatedMachine==='second'&&machineCount.value!=='2';
@@ -1191,13 +1227,14 @@ export async function mountOperatorForm({document,bridge,today,watch,machineStat
       fillSides(before&&job.value===previous?before:String(auto?.op.number||''));
     }
     const selected=()=>allowed.find(b=>b.batchId===job.value);
-    const selectedOperation=()=>values(selected()?.operations).find(o=>o.number===Number(side.value)&&cardMachines().some(machine=>sameMachine(machine,o.machine)));
+    const selectedOperation=()=>availableOperations(selected()).find(o=>o.number===Number(side.value));
     card.selectedOperation=selectedOperation;
-    const noticeContext=()=>{const batch=selected(),op=selectedOperation();return op?{machine:op.machine,batchId:batch?.batchId,jobName:batch?.jobName,side:Number(op.number),index:values(batch?.operations).indexOf(op)}:null;};
+    const noticeContext=()=>{const batch=selected(),op=selectedOperation();return op?{machine:op.machine,batchId:batch?.batchId,jobName:batch?.jobName,side:Number(op.number),index:op.routeIndex??values(batch?.operations).indexOf(op)}:null;};
     noticeContexts.push(noticeContext);
     function fillSides(keep=''){
-      const b=selected(), available=values(b?.operations).filter(o=>cardMachines().some(m=>sameMachine(m,o.machine)));
-      setOptions(side,'Select required Side',available.map(o=>[o.number,machineLabel(o.machine)+' · Side '+o.number]));
+      const b=selected(), available=availableOperations(b);
+      const operationName=n=>({5:'VMC Setting 1',6:'VMC Setting 2',7:'VMC Setting 3',8:'VTL Setting 1',9:'VTL Setting 2',10:'VTL Setting 3'}[Number(n)]||'Side '+n);
+      setOptions(side,'Select required Operation',available.map(o=>[o.number,(o.emergency?'EMERGENCY · '+machineLabel(o.machine)+' · planned '+machineLabel(o.plannedMachine):machineLabel(o.machine))+' · '+operationName(o.number)]));
       if(keep&&Array.from(side.options).some(o=>o.value===keep))side.value=keep;
       else {
         const suggestion=b&&suggestedWork(workChoices([b],cardMachines()));
@@ -1215,7 +1252,7 @@ export async function mountOperatorForm({document,bridge,today,watch,machineStat
       target.readOnly=false;
       if(!keep)target.value='';
       const previous=Number(op?.lastReportedCycle)||0;
-      if(!keep&&!target.value&&previous>0)target.value=cycleInput(Math.round(previous*60));
+      if(!keep&&!target.value&&previous>0)target.value=cycleDisplay(card,Math.round(previous*60));
       target.title=sec?'Enter the measured cycle. Approved reference: '+cycleInput(sec):
         previous>0?'Last submitted Cycle: '+cycleInput(Math.round(previous*60))+' (min:sec). You may correct it.':'Enter the first measured Cycle Time.';
     }
@@ -1245,7 +1282,7 @@ export async function mountOperatorForm({document,bridge,today,watch,machineStat
             ()=>{if(version===handoverVersion)handover.textContent='Previous shift could not be loaded.';});
       }
       }
-      badge.textContent=op?'SIDE '+op.number+' · '+String(op.state||'ASSIGNED'):'NOT SELECTED';
+      badge.textContent=op?(op.emergency?'EMERGENCY · '+machineLabel(op.machine)+' · OP '+op.number:'OP '+op.number+' · '+String(op.state||'ASSIGNED')):'NOT SELECTED';
       const isManaged=usingManaged();
       machineInsertHost.hidden=!isManaged;
       insertGroup.hidden=isManaged;
@@ -1268,7 +1305,7 @@ export async function mountOperatorForm({document,bridge,today,watch,machineStat
       job.value=candidate.batchId;fillSides(String(candidate.side));
       if(selectedOperation()?.machine!==candidate.machine||Number(side.value)!==candidate.side)return;
       const cycleField=field(card,'Actual cycle (min:sec)');
-      if(!cycleField.value&&candidate.seconds>0)cycleField.value=cycleInput(candidate.seconds);
+      if(!cycleField.value&&candidate.seconds>0)cycleField.value=cycleDisplay(card,candidate.seconds);
       if(auto)await card.activateSelectedRun?.({ifIdleOrSame:true,cycleHint:candidate.seconds||0});
       refreshTiming();
     };
@@ -1291,10 +1328,24 @@ export async function mountOperatorForm({document,bridge,today,watch,machineStat
       }catch(error){if(current())card.machineRunNote?.('Job status could not load: '+(error?.message||'Use Set Running.'));}
     });
     const activate=()=>{++machineChoice;if(index<=Number(machineCount.value)&&date.value===today())void card.activateSelectedRun?.();};
+    emergencyToggle.addEventListener('change',()=>{
+      emergencyReason.hidden=!emergencyToggle.checked;
+      if(!emergencyToggle.checked)emergencyReason.value='';
+      syncJobs();syncInbox();refreshTiming();
+    });
     job.addEventListener('change',()=>{fillSides();syncInbox();activate();});
     side.addEventListener('change',()=>{fillSide();syncInbox();activate();});
     date.addEventListener('change',()=>fillSide(true));
-    field(card,'Actual cycle (min:sec)').addEventListener('blur',e=>{normalizeCycleField(e.target);refreshTiming();});
+    const cycleUnitSelect=qs(card,'[data-cycle-unit]');
+    const syncCycleUnit=()=>{
+      const actual=field(card,'Actual cycle (min:sec)'),secondsMode=cycleUnit(card)==='SECONDS';
+      actual.placeholder=secondsMode?'30 or 40':'1:30 or 2.5';
+      const help=qs(card,'[data-cycle-unit-help]');
+      if(help)help.textContent=secondsMode?'30 / 40 என்று seconds நேரடியாக கொடுக்கவும்.':'Normal jobs: Minutes; 1:30 = 1 minute 30 seconds.';
+      refreshTiming();
+    };
+    cycleUnitSelect?.addEventListener('change',syncCycleUnit);syncCycleUnit();
+    field(card,'Actual cycle (min:sec)').addEventListener('blur',e=>{normalizeCycleField(e.target,card);refreshTiming();});
     card.addEventListener('input',refreshTiming);
     card.addEventListener('change',event=>{
       if(event.target.matches('input,select')){
@@ -1348,6 +1399,8 @@ export async function mountOperatorForm({document,bridge,today,watch,machineStat
     if(!jobId) return null;
     const b=allowed.find(x=>x.batchId===jobId), op=card.selectedOperation?.();
     if(!op) throw new Error('Select the Side worked for this job.');
+    const emergencyReason=qs(card,'[data-emergency-reason]')?.value.trim()||'';
+    if(op.emergency&&emergencyReason.length<3)throw new Error('Emergency Side காரணத்தை பதிவு செய்யவும்.');
     if(card.dataset.handoverRequired==='true'&&!card.handoverCheck?.checked)
       throw new Error('முந்தைய Shift machine message-ஐ படித்து அல்லது Listen செய்து “படித்தேன் / கேட்டேன்” தேர்வு செய்யவும்.');
     const v=aria=>qs(card,'[aria-label="'+aria+'"]').value;
@@ -1387,9 +1440,9 @@ export async function mountOperatorForm({document,bridge,today,watch,machineStat
         edgeNumber:Number(edge),edgeQuantity:Number(quantity),edgeStartCount,edgeEndCount}];
     });
     // Prefer per-job reasons; retain support for existing Shift notes.
-    return {jobId,side,machine:op.machine,entryClosed:card.dataset.entryClosed==='true',inTime:v('In time'),inPeriod:v('In period'),
+    return {jobId,side,machine:op.machine,...(op.emergency?{emergency:true,plannedMachine:op.plannedMachine,emergencyReason}:{}),entryClosed:card.dataset.entryClosed==='true',inTime:v('In time'),inPeriod:v('In period'),
       outTime:v('Out time'),outPeriod:v('Out period'),breakMinutes:field(card,'Break minutes').value,
-      setupMinutes:field(card,'Setup minutes').value,actualCycle:field(card,'Actual cycle (min:sec)').value,
+      setupMinutes:field(card,'Setup minutes').value,actualCycle:cycleEntry(card),actualCycleInputUnit:cycleUnit(card),
       produced:v('Produced quantity'),rejected:v('Reject quantity'),performanceReason:reason,correctiveAction:action,
       downtimeMinutes:qs(card,'[data-stop-minutes]').value,downtimeReason:reason,
       jobPlanMinutes:qs(card,'[data-plan-minutes]').value,timeGapReason:qs(card,'[data-job-cost-note="timeGap"]').value,
