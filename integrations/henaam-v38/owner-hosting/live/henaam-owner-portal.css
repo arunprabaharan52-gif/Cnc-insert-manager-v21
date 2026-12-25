@@ -1,0 +1,14 @@
+body{height:auto;min-height:100dvh;font-size:15px}
+header.topbar{display:block;padding:0;color:#17324a;background:#fff}
+#app{width:100%;max-width:1220px}
+#login{max-width:440px;margin-inline:auto}
+.owner-nav{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.owner-nav a{display:inline-block;padding:9px 15px;border:1px solid #b99752;border-radius:8px;text-decoration:none;font-weight:700}
+.owner-nav a[aria-current=page]{background:#112d49;color:#f5d898}
+.owner-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.owner-brand{display:block;width:min(175px,55vw);height:auto;margin:8px 0}
+.owner-demo{border:1px solid #e0bf6e;background:#fff8e6;border-radius:8px;padding:8px 12px}
+.owner-machine-list .fd-tile{margin-block:6px}
+.owner-period{margin-bottom:12px}
+.owner-period [aria-pressed=true]{background:#112d49;color:#f5d898}
+[hidden]{display:none!important}

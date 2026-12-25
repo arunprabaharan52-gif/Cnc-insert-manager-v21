@@ -1,3 +1,4 @@
+import {dashboardPanels,jobHistoryPanel} from './henaam-owner-b38.mjs';
 const mode=document.documentElement.dataset.henaamMode;
 const status=document.getElementById('status');
 const login=document.getElementById('login');
@@ -26,7 +27,7 @@ async function api(endpoint,body={}){
   return data;
 }
 function table(headers,items){
-  if(!items.length)return el('p','பொருந்தும் பதிவு இல்லை.');
+  if(!items.length)return el('p','No recorded details.');
   const box=el('div',null,'scroll'),t=el('table'),head=el('thead'),tr=el('tr'),body=el('tbody');
   for(const label of headers){const th=el('th',label);th.scope='col';tr.append(th);}
   head.append(tr);
@@ -78,64 +79,15 @@ function assistant(endpoint,label,placeholder) {
   });
   return wrap;
 }
-function ownerSections(data) {
-  const out=[];
-  if(data.targets) {
-    const cards=el('div',null,'grid');
-    for(const [label,row] of [['இன்று',data.targets.daily],['இந்த வாரம்',data.targets.weekly],['இந்த மாதம்',data.targets.monthly]]){
-      const card=el('article');card.append(el('h3',label),
-        el('p','இலக்கு '+fmt(row?.target,'₹')),el('p','சாதித்தது '+fmt(row?.achieved,'₹')),
-        el('p','மீதம் '+fmt(row?.balance,'₹')),el('p','சாதனை '+fmt(row?.percentage)+(row?.percentage==null?'':'%')),
-        ...(row?.pieces!=null?[el('p','உற்பத்தி '+fmt(row.pieces)+' பீஸ்')]:[]));
-      if(row?.from)card.append(el('small',row.from+' முதல் '+row.to+' · இலக்கு பதிவு செய்யப்பட்ட நாட்கள் '+row.plannedDays));
-      cards.append(card);
-    }
-    out.push(section(labels.targets,cards));
-    out.push(section('இப்போது ஓடும் ஜாப்',table(['மெஷின்','ஜாப்','Side','இன்றைய இலக்கு (பீஸ்)','சாதனை %'],
-      data.targets.machines.map(row=>[row.machine,row.running||(row.state==='CHECK'?'நிலை உறுதிசெய்ய வேண்டும்':'Running பதிவு இல்லை'),
-        row.side??'—',fmt(row.target),fmt(row.percentage)]))));
-  }
-  if(data.reports){
-    const withOperator=data.operators!==undefined;
-    const headers=['மெஷின்','ஷிப்ட்','ஜாப்','இலக்கு','மொத்தம்','நல்லது','ரிஜெக்ட்','சாதனை %'];
-    out.push(section(labels.reports,table(withOperator?['ஆபரேட்டர்',...headers]:headers,data.reports.map(row=>[
-      ...(withOperator?[row.operator]:[]),row.machine,row.shift,row.job,fmt(row.target),fmt(row.actual),fmt(row.good),fmt(row.rejected),fmt(row.percentage)
-    ]))));
-  }
-  if(data.inserts){
-    const box=el('div'),cards=el('div',null,'grid');
-    for(const [key,label] of [['opening','தொடக்க இருப்பு'],['used','இன்று பயன்படுத்தியது'],['remaining','மீதம்']]){
-      const card=el('article');card.append(el('strong',label),el('p',fmt(data.inserts.amounts[key].quantity)+' பீஸ் · '+fmt(data.inserts.amounts[key].value,'₹')));cards.append(card);
-    }
-    box.append(cards,el('p','இன்று எடுத்தது '+fmt(data.inserts.taken)+' இன்சர்ட் · தற்போது ஓடுவது '+fmt(data.inserts.running)+' இன்சர்ட் · இன்று முடிந்த எட்ஜ்கள் '+fmt(data.inserts.completedEdges)));
-    for(const item of data.inserts.list){
-      const group=el('details');group.append(el('summary',[item.name,item.sku,fmt(item.remaining)+' பீஸ்',item.stockState].filter(Boolean).join(' · ')));
-      group.append(el('p','இன்று எடுத்தது '+fmt(item.todayTaken)+' · இன்று பயன்படுத்தியது '+fmt(item.todayUsed)+' பீஸ்'));
-      group.append(el('p','சாம்பல் · பயன்படுத்தவில்லை | பச்சை · ஓடுகிறது | சிவப்பு · முடிந்தது'));
-      for(const issue of item.issues){
-        const card=el('article');card.append(el('strong',[issue.date,issue.machine,issue.status].join(' · ')),
-          el('p','முடிந்த எட்ஜ்களின் பதிவான மொத்தம் '+fmt(issue.pieces)+' பீஸ்'));
-        const edgeList=el('ul',null,'edges');
-        for(const edge of issue.edges){
-          const edgeEl=el('li','E'+edge.edge+' · '+stateLabel[edge.state]+(edge.pieces==null?'':' · '+fmt(edge.pieces)+' பீஸ்'));
-          edgeEl.dataset.state=edge.state;
-          if(edge.start!=null)edgeEl.append(el('div','கவுண்டர் '+fmt(edge.start)+(edge.end==null?'':' → '+fmt(edge.end))));
-          edgeList.append(edgeEl);
-        }
-        card.append(edgeList);group.append(card);
-      }
-      box.append(group);
-    }
-    out.push(section(labels.inserts,box));
-  }
+function operatorPane(data) {
   if(data.operators){
     const box=el('div');
-    box.append(table(['ஆபரேட்டர்','ஷிப்ட்','இன்று %','A %','B %'],
+    box.append(table(['Operator','Shift','Today %','A %','B %'],
       data.operators.map(row=>[row.name,row.shift,fmt(row.percentage),fmt(row.A),fmt(row.B)])));
     const history=el('details'),picker=el('select'),output=el('div');
-    const heading=el('summary','ஆபரேட்டர் வாரியாக முந்தைய ரிப்போர்ட்');
-    picker.setAttribute('aria-label','ஆபரேட்டரைத் தேர்வு செய்யுங்கள்');
-    const none=el('option','ஆபரேட்டரைத் தேர்வு செய்யுங்கள்');none.value='';picker.append(none);
+    const heading=el('summary','Previous Operator Reports');
+    picker.setAttribute('aria-label','Select operator');
+    const none=el('option','Select operator');none.value='';picker.append(none);
     for(const person of data.operators.filter(row=>row.historyAvailable)){
       const option=el('option',person.name+' · '+person.code);option.value=person.code;picker.append(option);
     }
@@ -144,28 +96,42 @@ function ownerSections(data) {
     picker.addEventListener('change',async()=>{
       const current=++request;
       if(!picker.value){output.replaceChildren();return;}
-      output.textContent='முந்தைய ரிப்போர்ட்டைப் பெறுகிறது…';
+      output.textContent='Loading previous reports…';
       try{
         const {history:record}=await api('henaamOwnerView',{operatorCode:picker.value});
         if(current!==request)return;
-        output.replaceChildren(el('p',record.name+' · '+record.from+' முதல் '+record.to+
-          ' · இந்த வாரம் '+fmt(record.week)+'% · இந்த மாதம் '+fmt(record.month)+'%'),
-          table(['தேதி','ஷிப்ட்','மெஷின்','ஜாப்','இலக்கு','நல்ல பீஸ்','ரிஜெக்ட்','சாதனை %'],
+        output.replaceChildren(el('p',record.name+' · '+record.from+' to '+record.to+
+          ' · This week '+fmt(record.week)+'% · This month '+fmt(record.month)+'%'),
+          table(['Date','Shift','Machine','Job','Target','Good pcs','Reject','Achievement %'],
             record.reports.map(row=>[row.date,row.shift,row.machine,row.job,fmt(row.target),fmt(row.good),fmt(row.rejected),fmt(row.percentage)])));
       }catch(error){if(current===request)output.textContent=error.message;}
     });
-    history.append(heading,picker,output);box.append(history);out.push(section(labels.operators,box));
+    history.append(heading,picker,output);box.append(history);return box;
   }
-  if(data.history){
-    const box=el('div'),search=el('input'),results=el('div');
-    search.type='search';search.placeholder='ஜாப், PO, Drawing No. தேடுங்கள்';search.setAttribute('aria-label','Job History தேடல்');
-    const update=()=>{const q=search.value.trim().toLowerCase();results.replaceChildren(table(['தேதி','மெஷின்','ஜாப்','PO','Drawing','நல்ல பீஸ்','ரிஜெக்ட்'],
-      data.history.filter(row=>[row.name,row.po,row.drawing,row.part].some(x=>x.toLowerCase().includes(q)))
-        .map(row=>[row.date,row.machine,row.name,row.po,row.drawing,fmt(row.good),fmt(row.rejected)])));};
-    search.addEventListener('input',update);update();box.append(search,results);
-    const optional=el('details');optional.append(el('summary',labels.history+' பார்க்க'),box);out.push(optional);
+}
+let ownerTab='Dashboard';
+function renderOwner(data) {
+  if(data.history===undefined)ownerTab='Dashboard';
+  const nav=el('nav',undefined,'owner-nav'), body=el('div',undefined,'fd-home');
+  const help=el('details',undefined,'fd-panel fd-expand');
+  help.append(el('summary','HENAAM AI'),assistant('henaamOwnerView','ஹேனாம் AI','Ask in Tamil or English'));
+  const tabs=[];
+  const draw=()=>{
+    const showHistory=ownerTab==='Job History';
+    for(const link of tabs){
+      if(link.textContent===ownerTab)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
+    }
+    body.replaceChildren(...(showHistory?[jobHistoryPanel(data.history)]:dashboardPanels(data,()=>operatorPane(data))));
+  };
+  for(const name of ['Dashboard',...(data.history===undefined?[]:['Job History'])]){
+    const link=el('a',name);link.href=name==='Dashboard'?'#dashboard':'#job-history';
+    link.addEventListener('click',event=>{event.preventDefault();ownerTab=name;draw();});
+    tabs.push(link);nav.append(link);
   }
-  return out;
+  const actions=el('div',undefined,'owner-actions');
+  actions.append(nav,button('Refresh',refresh));
+  draw();
+  content.replaceChildren(actions,body,help);
 }
 
 async function refresh(){
@@ -175,18 +141,14 @@ async function refresh(){
     content.replaceChildren(assistant('henaamGeneral','ஹேனாம் AI','கடிதம், ஸ்கிரிப்ட் அல்லது கோடிங் கேள்வி எழுதுங்கள்'));
     notice('பொதுப் பயன்பாட்டு தமிழ் AI');return;
   }
-  notice('பதிவுகளைப் பெறுகிறது…');
+  notice('Loading ERP reports…');
   try{
     if(mode==='owner'){
       const {data}=await api('henaamOwnerView');
       if(sequence!==current)return;
       const rendered=new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'}).format(new Date(data.asOf));
-      const panels=ownerSections(data);
-      const help=el('details');
-      help.append(el('summary','ஹேனாமிடம் கேளுங்கள்'),
-        assistant('henaamOwnerView','தமிழ் உதவியாளர்','இன்றைய CNC2 உற்பத்தி எவ்வளவு?'));
-      content.replaceChildren(button('புதுப்பி',refresh),...panels.slice(0,data.targets?2:1),help,...panels.slice(data.targets?2:1));
-      notice('ERP தேதி '+data.date+' · புதுப்பிப்பு '+rendered+' IST');return;
+      renderOwner(data);
+      notice('ERP date '+data.date+' · Updated '+rendered+' IST');return;
     }
     const {grants}=await api('henaamOwnerAccess',{action:'list'});
     if(sequence!==current)return;
@@ -235,21 +197,21 @@ function renderAdmin(grants){
 }
 
 if(config?.projectId!=='sru-erp-v38'||!globalThis.firebase){
-  notice('SRU ERP V38 Firebase அமைப்பு தேவை.');
+  notice('SRU ERP V38 Firebase configuration is required.');
 }else{
   const app=firebase.apps.length?firebase.app():firebase.initializeApp(config);
   auth=app.auth();
   login.addEventListener('submit',async event=>{
     event.preventDefault();const data=new FormData(login);
     try{await auth.signInWithEmailAndPassword(String(data.get('email')).trim(),String(data.get('password')));login.reset();}
-    catch{notice('உள்நுழைய முடியவில்லை. SRU V38 கணக்கைச் சரிபார்க்கவும்.');}
+    catch{notice('Unable to sign in. Check your SRU V38 credentials.');}
   });
   document.getElementById('signout').onclick=()=>auth.signOut();
   auth.onAuthStateChanged(async user=>{
     ++sequence;login.hidden=Boolean(user);work.hidden=!user;content.replaceChildren();
-    if(!user){notice('SRU V38 கணக்கில் உள்நுழையுங்கள்.');return;}
+    if(!user){notice('Sign in with your SRU V38 owner account.');return;}
     if(mode==='owner'&&!user.emailVerified){
-      notice('ஓனர் மின்னஞ்சலை உறுதிசெய்ய வேண்டும்.');
+      notice('Verify your owner email address.');
       content.append(button('உறுதிப்படுத்தும் மின்னஞ்சலை அனுப்பு',async event=>{
         event.currentTarget.disabled=true;
         try{await user.sendEmailVerification();notice('மின்னஞ்சல் அனுப்பப்பட்டது. உறுதிசெய்த பிறகு இந்தப் பக்கத்தை மீண்டும் திறக்கவும்.');}

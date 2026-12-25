@@ -1,24 +1,57 @@
 <!doctype html>
-<html lang="ta" data-henaam-mode="owner">
+<html lang="en" data-henaam-mode="owner">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ஓனர் பார்வை · HENAAM AI · SRU ERP V38</title>
+<title>Owner Portal · Sri Ram UK Industries · ERP V38</title>
 <link rel="stylesheet" href="./live/henaam-owner.css">
+<link rel="stylesheet" href="./live/henaam-owner-b38.css">
+<style>
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:system-ui,sans-serif;background:#edf3f7;color:#17324a}
+    body{height:100vh;height:100dvh;display:flex;flex-direction:column;min-width:0}
+    .topbar{flex:none;background:#fff;border-top:4px solid #ee8628;box-shadow:0 2px 10px #132d4919}
+    .brand-panel{max-width:1220px;margin:auto;display:flex;align-items:center;gap:14px;padding:9px 18px;min-height:70px}
+    .brand-panel img{display:block;width:61px;height:53px;object-fit:contain;flex:none}
+    .brand-name{margin:0;line-height:1.1;font-size:clamp(1.15rem,3.1vw,2rem);font-weight:850;letter-spacing:.025em;color:#c51d19;white-space:nowrap}
+    .brand-name span{color:#a85408}
+    .release-label{margin-left:auto;flex:none;white-space:nowrap;color:#183953;background:#eef3f8;border:1px solid #dae4ed;border-radius:5px;padding:5px 9px;font-size:.76rem;font-weight:750}
+    .nav-band{background:#112d47}
+    .top-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));max-width:1220px;margin:auto}
+    .tab{display:grid;place-items:center;min-width:0;min-height:46px;padding:6px 9px;border-bottom:3px solid transparent;color:#e8f1fa;text-align:center;text-decoration:none;font-size:.9rem;font-weight:700;line-height:1.16}
+    .tab + .tab{border-left:1px solid #ffffff22}
+    .tab:hover,.tab.active{background:#204761;color:white}
+    .tab.active{border-bottom-color:#f4994f}
+    .tab:focus-visible{outline:2px solid #ffbd83;outline-offset:-4px}
+    iframe{display:block;flex:1;min-height:0;width:100%;border:0;background:#eef3f8}
+    @media(max-width:600px){
+      .brand-panel{min-height:59px;padding:7px 12px;gap:9px}
+      .brand-panel img{width:46px;height:41px}
+      .brand-name{font-size:clamp(.95rem,4.1vw,1.35rem);letter-spacing:0}
+      .release-label{padding:4px 5px;font-size:.65rem}
+      .tab{font-size:.77rem;min-height:44px;padding:4px}
+    }
+    @media(max-width:410px){.release-label{display:none}}
+  </style>
+<link rel="stylesheet" href="./live/henaam-owner-portal.css">
 <script defer src="https://www.gstatic.com/firebasejs/12.18.0/firebase-app-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/12.18.0/firebase-auth-compat.js"></script>
 <script defer src="./firebase-config.js"></script>
 <script type="module" src="./live/henaam-owner.mjs"></script>
 </head>
 <body>
-<header><span>HENAAM <b>AI</b></span><small>SRU ERP V38</small></header>
+<header class="topbar"><div class="brand-panel">
+      <img src="./brand/sri-ram-uk-logo.jpg" alt="" width="61" height="53">
+      <h1 class="brand-name">SRI RAM UK <span>INDUSTRIES</span></h1>
+      <span class="release-label">ERP V38</span>
+    </div></header>
 <main id="app">
-<h1>ஓனர் பார்வை</h1>
-<p id="status" role="status">உள்நுழைவைச் சரிபார்க்கிறது…</p>
+<h1>Owner Portal</h1>
+<p id="status" role="status">Checking sign-in…</p>
 <form id="login" hidden>
-<label>மின்னஞ்சல்<input name="email" type="email" autocomplete="username" required></label>
-<label>கடவுச்சொல்<input name="password" type="password" autocomplete="current-password" required></label>
-<button>உள்நுழை</button>
+<label>Email<input name="email" type="email" autocomplete="username" required></label>
+<label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+<button>Sign in</button>
 </form>
-<section id="work" hidden><button id="signout" type="button">வெளியேறு</button><div id="content"></div></section>
+<section id="work" hidden><button id="signout" type="button">Sign out</button><div id="content"></div></section>
 </main>
 </body></html>

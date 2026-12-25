@@ -55,6 +55,11 @@ export function ownerData(model, granted, asOf, {running={},dailyTargets={}}={})
       daily:day?target(day):null,
       monthly:month?target(month):null,
       weekly:weeklyTarget(model.date,live.daily,dailyTargets),
+      trend:{
+        daily:rows(live.daily).slice(-7).map(row=>({date:txt(row.date),...target(row)})),
+        monthly:rows(live.monthly).slice(-6).map(row=>({date:txt(row.date),...target(row)}))
+      },
+      status:{running:safe(live.counts?.running),pending:safe(live.counts?.pending),held:safe(live.counts?.held),review:safe(live.counts?.review)},
       machines:rows(live.machines).map(row=>{
         const plan=running[row.machine];
         return {machine:txt(row.machine),target:safe(row.target),achieved:safe(row.comparableActual),balance:safe(row.balance),percentage:safe(row.percent),
@@ -64,19 +69,30 @@ export function ownerData(model, granted, asOf, {running={},dailyTargets={}}={})
       })
     };
   }
-  if(scope.has('reports'))output.reports=rows(model.assistantApproved)
+  if(scope.has('reports')){
+    const shifts=live.todayShiftOutput;
+    const counts=model.todayApprovalCounts;
+    output.reportSummary={
+      pending:safe(counts?.pending),approved:safe(model.approvedToday),returned:safe(counts?.returned),
+      shifts:Object.fromEntries(['A','B','combined'].map(key=>[key,Object.fromEntries(
+        ['percentage','target','produced','good','reject'].map(field=>[field,safe(shifts?.[key]?.[field])])
+      )]))
+    };
+    output.reports=rows(model.assistantApproved)
     .filter(report=>!report.pending&&report.date===model.date)
     .flatMap(report=>rows(report.jobs).map(job=>({
-      shift:txt(report.shift),machine:txt(job.machine),job:txt(job.name),
+      shift:txt(report.shift),machine:txt(job.machine),job:txt(job.name),side:safe(job.side),
       target:safe(job.target),actual:safe(job.actual),good:safe(job.good),rejected:safe(job.rejected),
       percentage:safe(job.percent),...(scope.has('operators')?{operator:txt(report.name)}:{})
     }))).slice(0,250);
+  }
   if(scope.has('inserts')) {
     const amounts = Object.fromEntries(['opening','used','remaining'].map(key=>[key,{
       quantity:safe(live.amounts?.[key]?.quantity), value:safe(live.amounts?.[key]?.value)
     }]));
-    output.inserts={amounts,taken:safe(live.insertToday?.taken),running:safe(live.insertToday?.running),
-      completedEdges:safe(live.insertToday?.completed),list:rows(live.inserts).slice(0,200).map(item=>({
+    output.inserts={amounts,alerts:rows(live.stockAlerts).map(a=>({name:txt(a.name||a.sku),state:txt(a.state),remaining:safe(a.remaining),threshold:safe(a.threshold)})),
+      taken:safe(live.insertToday?.taken),running:safe(live.insertToday?.running),
+      completedEdges:safe(live.insertToday?.completed),rejected:safe(live.insertToday?.rejected),list:rows(live.inserts).slice(0,200).map(item=>({
       name:txt(item.name),sku:txt(item.sku),brand:txt(item.brand),grade:txt(item.grade),remaining:safe(item.remaining),
       todayUsed:safe(item.used),
       todayTaken:rows(model.assistantIssues).filter(issue=>issue.date===model.date&&issue.sku===item.sku).reduce((sum,issue)=>sum+(safe(issue.quantity)??0),0),
@@ -102,7 +118,8 @@ export function ownerData(model, granted, asOf, {running={},dailyTargets={}}={})
   }
   if(scope.has('history'))output.history=rows(model.jobHistory).slice(0,300).map(job=>({
     date:txt(job.date),machine:txt(job.machine),name:txt(job.name),part:txt(job.partNo),
-    drawing:txt(job.drawingNo),po:txt(job.poNumber),good:safe(job.good),rejected:safe(job.rejected)
+    drawing:txt(job.drawingNo),po:txt(job.poNumber),good:safe(job.good),rejected:safe(job.rejected),
+    cycleSeconds:safe(job.cycleSeconds),setupMinutes:safe(job.setupMinutes),runMinutes:safe(job.runMinutes)
   }));
   return output;
 }

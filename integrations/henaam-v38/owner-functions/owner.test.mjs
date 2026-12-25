@@ -32,7 +32,7 @@ test('owner grant fails closed, and cannot enable Admin, Operator or unknown sco
 
 test('owner output with only daily report excludes operators, private fields and other sections',()=>{
   const data=ownerData(model,['reports'],0);
-  assert.deepEqual(Object.keys(data),['date','asOf','reports']);
+  assert.deepEqual(Object.keys(data),['date','asOf','reportSummary','reports']);
   assert.equal(data.reports.length,2);
   assert.equal(data.reports[0].operator,undefined);
   assert.doesNotMatch(JSON.stringify(data),/Fixture Person|999|secret|salary/);

@@ -1,0 +1,172 @@
+const format=new Intl.NumberFormat('en-IN',{maximumFractionDigits:2});
+const number=(value,suffix='')=>Number.isFinite(value)?format.format(value)+suffix:'—';
+const money=value=>Number.isFinite(value)?'₹'+format.format(value):'—';
+function element(tag,text,cls){
+  const node=document.createElement(tag);
+  if(text!==undefined)node.textContent=text;
+  if(cls)node.className=cls;
+  return node;
+}
+function panel(title,...children){
+  const section=element('section',undefined,'fd-panel');
+  section.append(element('h2',title),...children);
+  return section;
+}
+function tile(label,value,cls='fd-tile'){
+  const card=element('div',undefined,cls);
+  card.append(element('small',label),element('strong',value));
+  return card;
+}
+function grid(cards,cls='fd-summary-grid'){
+  const node=element('div',undefined,cls);node.append(...cards);return node;
+}
+function table(headers,rows){
+  if(!rows.length)return element('p','No recorded details.','fd-caption');
+  const scroll=element('div',undefined,'fd-scroll');
+  const body=element('tbody'),head=element('thead'),node=element('table'),titles=element('tr');
+  for(const label of headers){const cell=element('th',label);cell.scope='col';titles.append(cell);}
+  head.append(titles);
+  for(const values of rows){
+    const row=element('tr');row.append(...values.map(value=>element('td',value??'—')));body.append(row);
+  }
+  node.append(head,body);scroll.append(node);return scroll;
+}
+function stock(inserts){
+  const cards=[['Total Insert Stock','opening','blue'],['Today Used Insert','used','orange'],['Remaining Insert Stock','remaining','green']];
+  return panel('Insert Stock',grid(cards.map(([label,key,color])=>{
+    const values=inserts.amounts[key],card=tile(label,number(values.quantity,' Nos'),'fd-stock '+color);
+    card.append(element('b',money(values.value)));return card;
+  }),'fd-stock-grid'));
+}
+function chart(rows,period){
+  const series=element('div',undefined,'fd-chart');
+  const max=Math.max(1,...rows.flatMap(row=>[row.target,row.achieved]).filter(Number.isFinite));
+  for(const row of rows){
+    const pair=element('div'), chartRow=element('div',undefined,'fd-chart-row');
+    for(const [key,label] of [['target','Target'],['achieved','Achieved']]){
+      const bar=element('div',undefined,'fd-bar-line'), track=element('div',undefined,'fd-track');
+      const fill=element('i',undefined,key);
+      fill.style.width=Math.max(0,(row[key]??0)/max*100)+'%';track.append(fill);
+      bar.append(track,element('small',label+' '+money(row[key])));pair.append(bar);
+    }
+    chartRow.append(element('b',row.date),pair);series.append(chartRow);
+  }
+  const group=element('div');
+  group.append(element('h3',period+' · Target vs Achieved'),series);
+  return group;
+}
+function performance(targets){
+  const periods=element('div',undefined,'fd-switch owner-period');
+  const area=element('div');
+  for(const [name,key] of [['Daily','daily'],['Weekly','weekly'],['Monthly','monthly']]){
+    const button=element('button',name);button.type='button';
+    button.addEventListener('click',()=>{
+      for(const item of periods.children)item.setAttribute('aria-pressed',String(item===button));
+      const row=targets[key];
+      area.replaceChildren(grid([
+        tile('Target',money(row?.target)),tile('Achieved',money(row?.achieved)),
+        tile('Balance',money(row?.balance)),tile('Achievement',number(row?.percentage,'%')),tile('Produced Qty',number(row?.pieces,' pcs'))
+      ],'fd-summary-grid fd-performance-grid'));
+      if(targets.trend?.[key]?.length)area.append(chart(targets.trend[key],name));
+    });
+    periods.append(button);
+  }
+  periods.firstElementChild.click();
+  return panel('Production Performance',periods,area);
+}
+function machines(rows){
+  const list=element('div',undefined,'fd-machines');
+  for(const row of rows){
+    const more=element('details'), summary=element('summary'), title=element('div',undefined,'fd-machine-title');
+    title.append(element('b',row.machine.replace(/^CNC-/,'CNC ')),element('b',number(row.percentage,'%')));
+    const track=element('div',undefined,'fd-track'),progress=element('i');
+    progress.style.width=Math.min(100,Math.max(0,row.percentage??0))+'%';
+    track.append(progress);summary.append(title,track);
+    const current=row.running?row.running+(row.side==null?'':' · Side '+row.side):row.state==='CHECK'?'Verify status':'—';
+    more.append(summary,grid([tile('Running Job',current),tile('Target',number(row.target,' pcs')),
+      tile('Actual',number(row.achieved,' pcs')),tile('Balance',number(row.balance,' pcs'))],'fd-machine-details'));
+    list.append(more);
+  }
+  return panel('Machine-wise Performance',list);
+}
+function inserts(items){
+  const outer=element('details',undefined,'fd-panel fd-expand');
+  outer.append(element('summary','Individual Insert Details'));
+  const list=element('div',undefined,'fd-body');
+  for(const item of items){
+    const product=element('details',undefined,'fd-item');
+    product.append(element('summary',[item.name,item.brand,item.grade,item.stockState].filter(Boolean).join(' · ')),
+      grid([tile('Taken Today',number(item.todayTaken)),tile('Today Used',number(item.todayUsed)),tile('Remaining',number(item.remaining))]));
+    for(const issue of item.issues){
+      const detail=element('details',undefined,'fd-item');
+      detail.append(element('summary',[issue.date,issue.machine,issue.status].join(' · ')),
+        tile('Verified completed-edge production',number(issue.pieces,' pcs')));
+      const edges=element('ul',undefined,'edges');
+      for(const edge of issue.edges){
+        const badge=element('li','E'+edge.edge+' · '+edge.state+' · '+number(edge.pieces,' pcs'));
+        badge.dataset.state=edge.state;edges.append(badge);
+      }
+      detail.append(edges);product.append(detail);
+    }
+    list.append(product);
+  }
+  outer.append(list);return outer;
+}
+export function dashboardPanels(data,operatorPane){
+  const result=[];
+  if(data.inserts){
+    result.push(stock(data.inserts));
+    if(data.inserts.alerts?.length)result.push(panel('Alerts',table(['State','Insert','Remaining','Alert Threshold'],
+      data.inserts.alerts.map(row=>[row.state,row.name,number(row.remaining),number(row.threshold)]))));
+  }
+  if(data.targets)result.push(performance(data.targets),machines(data.targets.machines));
+  if(data.reportSummary?.shifts){
+    const cards=Object.entries(data.reportSummary.shifts).map(([key,row])=>{
+      const card=element('div',undefined,'fd-shift');
+      const ring=element('div',undefined,'fd-ring');ring.style.setProperty('--progress',Math.min(100,Math.max(0,row.percentage??0))*3.6+'deg');
+      ring.append(element('b',number(row.percentage,'%')));
+      card.append(ring,element('strong',key==='combined'?'Total A + B':'Shift '+key),grid([
+        tile('Target',number(row.target,' pcs')),tile('Produced',number(row.produced,' pcs')),
+        tile('Good',number(row.good,' pcs')),tile('Reject',number(row.reject,' pcs'))
+      ]));return card;
+    });
+    result.push(panel('Today · Shift Production',grid(cards,'fd-shifts')));
+  }
+  if(data.targets?.status)result.push(panel("Today's Production Status",grid([
+    tile('Running Jobs',number(data.targets.status.running)),tile('Pending Jobs',number(data.targets.status.pending)),
+    tile('On Hold',number(data.targets.status.held)),tile('Verify Pending',number(data.targets.status.review))
+  ])));
+  if(data.reports){
+    const results=table(['Operator','Shift','Machine','Job / Side','Target','Produced','Good','Reject','Achievement'],
+      data.reports.map(r=>[r.operator,r.shift,r.machine,r.job+(r.side?' · Side '+r.side:''),number(r.target),number(r.actual),number(r.good),number(r.rejected),number(r.percentage,'%')]));
+    const counters=data.reportSummary?grid([
+      tile('Pending',number(data.reportSummary.pending)),tile('Approved reports for today',number(data.reportSummary.approved)),
+      tile('Returned',number(data.reportSummary.returned))
+    ]):element('div');
+    result.push(panel('Daily Report Status',counters,element('h3','Today’s Approved Reports'),results));
+  }
+  if(data.inserts)result.push(panel("Today's Insert Performance",grid([
+    tile('Inserts Taken',number(data.inserts.taken)),tile('Running Edges',number(data.inserts.running)),
+    tile('Completed Edges',number(data.inserts.completed)),tile('Insert Rejection',number(data.inserts.rejected))
+  ])),inserts(data.inserts.list));
+  if(data.operators){
+    const more=element('details',undefined,'fd-panel fd-expand');
+    more.append(element('summary','Individual Operator Details'),operatorPane());result.push(more);
+  }
+  return result;
+}
+export function jobHistoryPanel(records){
+  const label=element('label','Search Job History');
+  const filter=element('input');filter.type='search';filter.placeholder='Job, PO, Part or Drawing No.';
+  const results=element('div');
+  label.append(filter);
+  const draw=()=>{
+    const query=filter.value.trim().toLowerCase();
+    const jobs=(records??[]).filter(row=>[row.name,row.po,row.drawing,row.part,row.machine].some(v=>String(v??'').toLowerCase().includes(query)));
+    results.replaceChildren(table(['Date','Machine','Job','PO','Part','Drawing','Good pcs','Reject','Cycle','Setup','Run time'],
+      jobs.map(r=>[r.date,r.machine,r.name,r.po,r.part,r.drawing,number(r.good),number(r.rejected),
+        number(r.cycleSeconds,' sec'),number(r.setupMinutes,' min'),number(r.runMinutes,' min')])));
+  };
+  filter.addEventListener('input',draw);draw();
+  return panel('Job History',label,results);
+}

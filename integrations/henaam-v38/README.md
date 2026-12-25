@@ -101,3 +101,13 @@ audio is available when a Tamil system/browser voice is installed.
 Run `node --test integrations/henaam-v38/operator-guidance.test.mjs` from the
 repository root. Before production release test the Operator's microphone,
 low-performance close/save and next-shift receipt on a real V38 preview.
+
+## English B38 Owner Portal
+
+The Owner link remains `/owner.html`. The logo reference
+`/brand/sri-ram-uk-logo.jpg` is the existing V38 Hosting asset and must be
+present in the full Hosting checkout. The separate portal uses the B38
+company header, dashboard styles, and owner-authorized Dashboard and Job
+History tabs. Admin forms and mutations are absent. Owner answers use the
+same grant-filtered data as the dashboard. After the updated Owner Function
+and Hosting are deployed, verify Owner login and revoke access during a session.
