@@ -1,0 +1,194 @@
+diff --git a/public/dashboard.html b/public/dashboard.html
+index 9b0578513b17a28aa2efd14f315236b97e0a1c85..12fd72b10eb565c998aee7aaf52065c733e84582 100644
+--- a/public/dashboard.html
++++ b/public/dashboard.html
+@@ -850,4 +850,4 @@ primaryPages.filter(p=>(liveDashboard||!['Admin Task Board','Individual Reports'
+ if(location.hash==='#insert-inventory') activePage='Insert & CRM';
+ markActive();
+ if(liveDashboard){document.querySelector('main > .notice').textContent='Production பதிவுகள் ஏற்றப்படுகின்றன…';showLive();}else{document.querySelector('main > .notice').textContent='Preview mode · live Firebase மாற்றப்படாது.';show(activePage);}
+-</script><script type="module" src="./live/dashboard-start.mjs?v=voice3"></script></body></html>
++</script><script type="module" src="./live/dashboard-start.mjs?v=henaam-v38-1"></script></body></html>
+diff --git a/public/live/dashboard-start.mjs b/public/live/dashboard-start.mjs
+index ab994f3cdde2219a2e0a973988b7a6c0d0daa82c..9b2078f3dbfdbf756a18f91103f859ec96e852fa 100644
+--- a/public/live/dashboard-start.mjs
++++ b/public/live/dashboard-start.mjs
+@@ -3,7 +3,7 @@ import {savePoRateRevision} from './po-rate-revision.mjs?v=rate-revision1';
+ import {productionRows,renderProductionFollowUp,followUpChange,todayIST} from './production-follow-up.mjs?v=rate-revision1';
+ import {verifySharedSide} from './job-status.mjs?v=flex-plan1';
+ import {queueKey,queueSlots,machineOrder} from './machine-planning-queue.mjs?v=flex-plan1';
+-import {mountERPAssistant} from './erp-assistant.mjs?v=voice3';
++import {mountERPAssistant} from './erp-assistant.mjs?v=henaam-v38-1';
+ import {gaugeDcDocument,printGaugeNode} from './gauge-job-register.mjs';
+ import {renderFinalDashboard} from './dashboard-final-ui.mjs?v=individual1';
+ import {renderApprovedCards} from './approved-report-cards.mjs?v=po-target1';
+diff --git a/public/live/erp-assistant.mjs b/public/live/erp-assistant.mjs
+index bc1bcb1d5189e36dec7f597098a570f0616783ec..5e028c3b6c56e065a9f9ada7d5e3fc1ee4fdc3b9 100644
+--- a/public/live/erp-assistant.mjs
++++ b/public/live/erp-assistant.mjs
+@@ -1,4 +1,5 @@
+-import {answerOffice,isOfficeWake,isOfficeStop,startsOfficeWake} from './erp-office-answers.mjs?v=voice3';
++import {answerOffice,isOfficeWake,isOfficeStop,startsOfficeWake} from './erp-office-answers.mjs?v=henaam-v38-1';
++import {compactEdgeStrip} from './compact-edge-strip.mjs';
+ import {mountProductionEta} from './production-eta.mjs?v=voice3';
+ import {gaugeJobRegister,gaugeDcDocument,printableGaugeJob,printGaugeNode} from './gauge-job-register.mjs';
+ const tn='௦௧௨௩௪௫௬௭௮௯';
+@@ -112,7 +113,12 @@ export function reportSummary(a){
+  });
+ }
+ export function assistantSpeech(a){
+- if(a?.hint)return a.hint;if(a?.office)return [a.office.title,...a.office.lines].join('. ');if(a?.help)return a.help.join('. ');
++ if(a?.hint)return a.hint;if(a?.office){
++  const edges=(a.office.edgeGroups||[]).map(group=>group.name+': '+group.edges.map(edge=>
++   'Edge '+edge.edge+' '+edge.label+(edge.lifePieces==null?'':', '+edge.lifePieces+' பீஸ்')
++  ).join(', '));
++  return [a.office.title,...edges,...a.office.lines].join('. ');
++ }if(a?.help)return a.help.join('. ');
+  if(Array.isArray(a?.reports)){
+   const list=reportSummary(a);if(!list.some(x=>!x.missing))return 'இந்தத் தேர்வுக்கு Approved Production Report இல்லை.';
+   return [a.date+(a.shift?' Shift '+a.shift:'')+' Production Summary',...list.map(x=>x.missing?x.machine+' Report பதிவு செய்யப்படவில்லை.':
+@@ -126,7 +132,7 @@ export function mountERPAssistant(d,host,{model,planning,liveMachines,readLearni
+  const w=d.defaultView, Recognition=w.SpeechRecognition||w.webkitSpeechRecognition;
+  const e=(tag,text,cls)=>{const n=d.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
+  const btn=(text,fn)=>{const b=e('button',text);b.type='button';b.onclick=()=>{if(!allowed()){clear();return;}fn();};return b;};
+- const root=e('details',null,'erp-assist');root.append(e('summary','SRU AI ERP Assistant'),e('small','தமிழில் கேளுங்கள் · Live ERP பதில் · Voice + Text · மாற்றங்கள் செய்யாது'));
++ const root=e('details',null,'erp-assist');root.append(e('summary','HENAAM AI · SRU ERP V38'),e('small','தமிழில் கேளுங்கள் · Live ERP பதில் · Voice + Text · மாற்றங்கள் செய்யாது'));
+  const form=e('form'), input=e('input');input.type='search';input.maxLength=5000;input.placeholder='தமிழில் கேளுங்கள் · Stock / Job / Shift…';input.setAttribute('aria-label','ERP கேள்வி');
+  const mic=e('button','🎙️ Start');mic.type='button';mic.className='erp-assist-mic';
+  const submit=e('button','தேடு');submit.type='submit';form.append(input,mic,submit);
+@@ -172,7 +178,7 @@ export function mountERPAssistant(d,host,{model,planning,liveMachines,readLearni
+    if(!listening||!allowed()||d.hidden||!root.open){if(listening)stopListening({message:'Mic OFF'});return;}
+    const r=new Recognition();recognition=r;r.lang='ta-IN';r.interimResults=true;r.continuous=true;r.maxAlternatives=1;
+    let segmentFinal='';
+-   r.onstart=()=>{if(listening){mic.textContent='Mic OFF · End / Stop';voiceStatus.textContent=officeMode?((voiceUnavailable?'தமிழ் Voice இல்லை; எழுத்துப் பதில் மட்டும் · ':'')+(officePhase==='wake'?'Office Mode · Hi Sri என்று சொல்லுங்கள் அல்லது இப்போது கேள் அழுத்துங்கள்':'கேள்வியைக் கேட்கிறது…')): 'தொடர்ந்து கேட்கிறது… இடைவெளி விட்டாலும் End / Stop அழுத்தும் வரை கேட்கும்.';}};
++   r.onstart=()=>{if(listening){mic.textContent='Mic OFF · End / Stop';voiceStatus.textContent=officeMode?((voiceUnavailable?'தமிழ் Voice இல்லை; எழுத்துப் பதில் மட்டும் · ':'')+(officePhase==='wake'?'Office Mode · ஹலோ ஹேனாம் என்று சொல்லுங்கள் அல்லது இப்போது கேள் அழுத்துங்கள்':'கேள்வியைக் கேட்கிறது…')): 'தொடர்ந்து கேட்கிறது… இடைவெளி விட்டாலும் End / Stop அழுத்தும் வரை கேட்கும்.';}};
+    r.onresult=event=>{
+     if(recognition!==r||!listening||!allowed())return;
+     let interim='';
+@@ -194,7 +200,7 @@ export function mountERPAssistant(d,host,{model,planning,liveMachines,readLearni
+       if(!interim&&segmentFinal&&isOfficeWake(input.value)&&officePhase==='wake'){
+        stopListening({message:'Office Mode · தயாராகிறது…'});
+        officePhase='query';
+-       render({office:{title:'SRU Assistant',lines:['கேளுங்கள், நான் இருக்கிறேன்.']}});speak('கேளுங்கள், நான் இருக்கிறேன்.',()=>{if(officeMode)listenAgain?.();});
++       render({office:{title:'HENAAM AI · SRU ERP V38',lines:['கேளுங்கள், நான் இருக்கிறேன்.']}});speak('கேளுங்கள், நான் இருக்கிறேன்.',()=>{if(officeMode)listenAgain?.();});
+        return;
+       }
+       if(officePhase==='wake'&&!wake&&!end){input.value='';voiceBase=voiceFinal=voiceInterim='';segmentFinal='';return;}
+@@ -243,7 +249,22 @@ export function mountERPAssistant(d,host,{model,planning,liveMachines,readLearni
+   output.replaceChildren();
+   if(a.hint)text(a.hint);
+   if(a.office){
+-   const b=e('section');b.append(e('h3',a.office.title));rows(b,a.office.lines);output.append(b);
++   const b=e('section');b.append(e('h3',a.office.title));
++   if(a.office.edgeGroups?.length){
++    b.append(e('p','சாம்பல் · பயன்படுத்தவில்லை | பச்சை · ஓடுகிறது | சிவப்பு · முடிந்தது'));
++    for(const group of a.office.edgeGroups){
++     const card=e('article',null,'erp-assist-record');
++     const strip=compactEdgeStrip(d,group.edges);
++     [...strip.children].forEach((item,index)=>{
++      const edge=group.edges[index];
++      item.setAttribute('aria-label','Edge '+edge.edge+' · '+edge.label);
++      item.append(e('small',edge.label));
++     });
++     card.append(e('strong',group.name),strip);
++     b.append(card);
++    }
++   }
++   rows(b,a.office.lines);output.append(b);
+    if(a.office.jobId)output.append(btn('Job File திற',()=>open(()=>openJob(a.office.jobId))));
+    if(a.office.page)output.append(btn('ERP பதிவு திற',()=>open(()=>openPage(a.office.page,a.office.anchor))));
+    if(!a.office.greeting&&!a.office.endSession&&!a.office.shareInstruction){
+@@ -327,10 +348,12 @@ export function mountERPAssistant(d,host,{model,planning,liveMachines,readLearni
+   render(answer);lastAnswer=assistantSpeech(answer);lastResult=answer;
+   read.disabled=copy.disabled=share.disabled=!lastAnswer;
+   if(voice){
+-   const lines=answer.office?.lines;
+-   const spoken=lines?.length>2
+-    ? lines.slice(0,2).join('. ')+'. முழு விவரம் திரையில் உள்ளது.'
+-    : lastAnswer;
++   const lines=answer.office?.lines,groups=answer.office?.edgeGroups;
++   const spoken=groups?.length
++    ? assistantSpeech({office:{...answer.office,edgeGroups:groups.slice(0,2),lines:[]}})+(groups.length>2?'. முழு விவரம் திரையில் உள்ளது.':'')
++    : lines?.length>2
++      ? lines.slice(0,2).join('. ')+'. முழு விவரம் திரையில் உள்ளது.'
++      : lastAnswer;
+    speak(spoken,()=>{if(officeMode){officePhase='query';listenAgain?.();}});
+   }
+  };
+diff --git a/public/live/erp-office-answers.mjs b/public/live/erp-office-answers.mjs
+index 57e15f09f6ac5ddf8398020600f6775bd015faf7..5ce85865e055468a68f7746addc23e152e03f89a 100644
+--- a/public/live/erp-office-answers.mjs
++++ b/public/live/erp-office-answers.mjs
+@@ -40,7 +40,7 @@ const isAll=q=>/all\s*(?:machines|cnc)|எல்லா\s*(?:மிஷின்|
+ const dateOf=(q,today)=>q.match(/\b\d{4}-\d\d-\d\d\b/)?.[0]||(/நேற்று|நேத்து|yesterday/.test(q)?yesterday(today):today);
+ const shiftOf=q=>q.match(/\bshift\s*[-:]?\s*([ab])\b/)?.[1]?.toUpperCase()||q.match(/\b([ab])\s*shift\b/)?.[1]?.toUpperCase()||(/ஏ\s*shift/.test(q)?'A':/பி\s*shift/.test(q)?'B':'');
+ const result=(title,lines,extra={})=>({office:{title,lines,...extra}});
+-const wakePrefix=/^(?:(?:hi|hey|hello)\s*[,! ]*|(?:ஹாய்|ஹை|ஹே|ஹலோ|ஹலோ|ஹாய் ய்)\s*[,! ]*)?(?:sri|shri|sree|shree|siri|ஸ்ரீ|ஸ்ரி|சிரி|சிறி|ஸிரி|ஸ்ரீ ராம்)(?=$|[\s.,!?])/iu;
++const wakePrefix=/^(?:(?:hi|hey|hello)\s*[,! ]*|(?:ஹாய்|ஹை|ஹே|ஹலோ|ஹலோ|ஹாய் ய்)\s*[,! ]*)?(?:henaam ai|henaam|henam|ஹேனாம்(?: ஏஐ| ai)?|ஹேனம்|sri|shri|sree|shree|siri|ஸ்ரீ ராம்|ஸ்ரீ|ஸ்ரி|சிரி|சிறி|ஸிரி)(?=$|[\s.,!?])/iu;
+ export const isOfficeWake=text=>{const q=norm(text);const hit=q.match(wakePrefix);return Boolean(hit&&!q.slice(hit[0].length).replace(/[.!?, ]/g,''));};
+ export const stripOfficeWake=text=>norm(text).replace(wakePrefix,'').replace(/^[,!.? ]+/,'');
+ export const startsOfficeWake=text=>wakePrefix.test(norm(text));
+@@ -70,7 +70,7 @@ function financialLines(f){
+ export function answerOffice(input,model,{today,liveMachines,context=null}={}){
+  let q=norm(input).slice(0,1000);
+  if(!q||!model)return null;
+- if(isOfficeWake(q))return result('SRU Assistant',['கேளுங்கள், நான் இருக்கிறேன்.'],{greeting:true});
++ if(isOfficeWake(q))return result('HENAAM AI · SRU ERP V38',['கேளுங்கள், நான் இருக்கிறேன்.'],{greeting:true});
+  if(isOfficeStop(q)||/இப்போதைக்கு.*மீண்டும்.*அழைக்கிறேன்|முடித்து விட்டேன்.*ஆஃப்/.test(q))return result('Mic OFF',['சரி, மைக்கை நிறுத்திவிட்டேன்.'],{endSession:true});
+  // Strip greeting prefix only; never reinterpret a write or send as permission.
+  if(startsOfficeWake(q))q=stripOfficeWake(q);
+@@ -99,7 +99,7 @@ export function answerOffice(input,model,{today,liveMachines,context=null}={}){
+  const insert=/\binsert\b|\bcnmg\b|\bwnmg\b|\bccmt\b/.test(q);
+  const issue=/issue|எடுத்த|எடுத்து போ|எடுக்குற|போயிருக்|வெளியே|வெளிய|கொடுத்த|யார்.*எந்த/.test(q);
+  const running=/running|currently|\bnow\b|இப்ப|தற்போது|ஓடுது|ஓடுற|ஓடிட்டு|ஓடிக்கி|ரன்னிங்/.test(q);
+- const production=/production|report|shift|performance|target|quantity|பர்சன்டேஜ்|உற்பத்தி|ரிப்போர்ட்|ஓட்டின|ஓட்டுன|ஓடுன|ஓடிய|ஓட்டிய|என்ன வேலை|முடித்த|டார்கெட்|குவாண்டிட்டி|சதவீதம்|பெர்ஃபார்மன்ஸ்/.test(q);
++ const production=/production|ப்ரொடக்ஷன்|புரொடக்ஷன்|புரடக்ஷன்|report|shift|performance|target|quantity|பர்சன்டேஜ்|உற்பத்தி|ரிப்போர்ட்|ஓட்டின|ஓட்டுன|ஓடுன|ஓடிய|ஓட்டிய|என்ன வேலை|முடித்த|டார்கெட்|குவாண்டிட்டி|சதவீதம்|பெர்ஃபார்மன்ஸ்/.test(q);
+  if(profit){
+   const history=model.jobProductionHistory;
+   if(jobs.length>1)return result('பல PO Jobs',jobs.slice(0,15).map(j=>[j.jobName,j.poNumber,j.drawingNo].filter(Boolean).join(' · ')).concat('சரியான PO எண் சொல்லுங்கள்.'),{page:'Job Master'});
+@@ -126,15 +126,32 @@ export function answerOffice(input,model,{today,liveMachines,context=null}={}){
+   if(filters.length)rows=rows.filter(r=>filters.some(x=>key(x.sku)===key(r.sku)));
+   return result(date+' · Insert Issue',rows.length?['Issue செய்யப்பட்ட மொத்தம் '+fmt(rows.reduce((s,r)=>s+r.quantity,0))+' pcs',...rows.slice(0,60).map(r=>[r.operator||'Operator பதிவு இல்லை',r.machine||'Machine தெரியவில்லை',r.name,r.brand,r.sku,fmt(r.quantity)+' pcs',r.status].filter(Boolean).join(' · ')),...(rows.length>60?['முழுப் பட்டியலுக்கு Insert Management திறக்கவும்.']:[])]:['இந்தத் தேர்வுக்கு Insert Issue பதிவு இல்லை.'],{page:'Insert & CRM'});
+  }
+- if(insert&&(/edge|running|ஓட|பயன்படுத்த|சரியா|லைஃப்|life|எஜ்/.test(q)||m)){
++ if(insert&&(/edge|running|ஓட|பயன்படுத்த|சரியா|லைஃப்|life|எஜ்|எட்ஜ்/.test(q)||m)){
+   if(!Array.isArray(model.finalDashboard?.inserts))return no('Insert History இன்னும் கிடைக்கவில்லை.');
+   const names=specificItems;
+   if(/இந்த\s*insert|this insert/.test(q)&&!m&&!names.length)return no('எந்த Insert அல்லது Machine? SKU அல்லது பெயரைச் சொல்லுங்கள்.');
+   const chosen=names.length?names:insertList;
+-  const rows=chosen.flatMap(x=>arr(x.history).flatMap(i=>arr(i.parts).filter(p=>(!m||p.machine===m||i.machine===m)&&(p.state==='Running'||p.state==='Completed')).map(p=>({x,i,p}))));
+-  const current=rows.filter(r=>r.i.status==='OPEN'&&r.p.state==='Running');
+-  const low=rows.filter(r=>r.p.state==='Completed'&&r.p.lifeStatus==='LOW');
+-  return result('Insert Edge Status',[...current.map(({x,i,p})=>[x.name,x.brand,p.machine||i.machine,'Edge '+p.edge,'Running (ERP பதிவு)',p.total==null?'':fmt(p.total)+' pcs'].filter(Boolean).join(' · ')),...low.slice(0,10).map(({x,p})=>[x.name,p.machine,'Edge '+p.edge,'Low life',fmt(p.total)+' / '+fmt(p.expected)+' pcs'].join(' · ')),...(!current.length?['Running Edge பதிவு இல்லை.']:[]),...(!low.length?['குறைந்த Edge Life உறுதிப்படுத்தப்பட்ட பதிவில்லை.']:[])],{page:'Insert & CRM'});
++  if(date!==today||shift||people.length||jobs.length||/நேற்று|நேத்து|yesterday|shift/.test(q))
++    return no('இது தற்போதைய Insert Edge நிலை. தேதி, Shift, Operator அல்லது Job வாரியான பயன்பாட்டுக்கு Individual Reports பார்க்கவும்.');
++  const stateLabels={Running:'ஓடுகிறது',Completed:'முடிந்தது',Unused:'பயன்படுத்தவில்லை'};
++  const groups=chosen.flatMap(item=>arr(item.history).filter(issue=>issue.status==='OPEN'&&(!m||issue.machine===m)).flatMap(issue=>{
++    const edges=arr(issue.parts).filter(edge=>Object.hasOwn(stateLabels,edge.state)).map(edge=>({
++      edge:edge.edge,state:edge.state==='Unused'?'Upcoming':edge.state,
++      label:stateLabels[edge.state],startCount:edge.start,endCount:edge.end,lifePieces:edge.total
++    }));
++    if(!edges.length)return [];
++    return [{name:[item.name,item.brand,item.grade,issue.machine].filter(Boolean).join(' · '),edges}];
++  }));
++  const low=chosen.flatMap(item=>arr(item.history).flatMap(issue=>arr(issue.parts)
++    .filter(edge=>edge.state==='Completed'&&edge.lifeStatus==='LOW'&&(!m||(edge.machine||issue.machine)===m))
++    .map(edge=>[item.name,edge.machine||issue.machine,'Edge '+edge.edge,'Low life',fmt(edge.total)+' / '+fmt(edge.expected)+' pcs'].join(' · ')))).slice(0,10);
++  const lines=[
++    ...(groups.length?[]:['இந்தத் தேர்வுக்கு திறந்திருக்கும் Insert Edge பதிவு இல்லை.']),
++    ...(groups.length>30?['முதல் 30 Inserts காட்டப்படுகின்றன. Machine அல்லது SKU மூலம் சுருக்குங்கள்.']:[]),
++    ...(low.length?low:['குறைந்த Edge Life உறுதிப்படுத்தப்பட்ட பதிவில்லை.'])
++  ];
++  return result('தற்போதைய Insert Edge நிலை'+(m?' · '+m:''),lines,{page:'Insert & CRM',edgeGroups:groups.slice(0,30)});
++
+  }
+  if(stock||insert&&/எவ்வளவு|இருக்க|balance|remaining/.test(q)){
+   if(date!==today)return no('தற்போதைய Insert Stock மட்டும் இந்த Assistant-ல் கிடைக்கும். பழைய தேதிக்கு Stock history பார்க்கவும்.');
+@@ -159,7 +176,7 @@ export function answerOffice(input,model,{today,liveMachines,context=null}={}){
+   const reports=arr(model.assistantApproved).filter(r=>!r.pending&&r.date===date&&(!shift||r.shift===shift)&&(!people.length||(key(r.name)===key(people[0].name)||key(r.operatorCode)===key(people[0].code))));
+   const chosen=reports.flatMap(r=>arr(r.jobs).filter(j=>(!m||j.machine===m)&&(!jobs.length||j.workOrderId===jobs[0].id)&&(!/all\s*cnc|எல்லா.*cnc|\b5\s*cnc\b/.test(q)||/^CNC-[1-5]$/.test(j.machine))).map(j=>({r,j})));
+   if(!chosen.length)return result(date+' · Approved Daily Report',['இந்தத் தேர்வுக்கு Approved Production பதிவு இல்லை. Pending Report இருக்கலாம்.'],{page:'Dashboard'});
+-  const lines=chosen.slice(0,60).map(({r,j})=>[r.name,'Shift '+r.shift,j.machine,j.name,j.side?'Side '+j.side:'', 'Good '+fmt(j.good),j.target==null?'Target பதிவு இல்லை':'Target '+fmt(j.target),j.percent!=null?fmt(j.percent)+'%':'', 'Reject '+fmt(j.rejected)].filter(Boolean).join(' · '));
++  const lines=chosen.slice(0,60).map(({r,j})=>[r.name,'Shift '+r.shift,j.machine,j.name,j.side?'Side '+j.side:'', 'Actual '+fmt(j.actual),'Good '+fmt(j.good),j.target==null?'Target பதிவு இல்லை':'Target '+fmt(j.target),j.percent!=null?fmt(j.percent)+'%':'', 'Reject '+fmt(j.rejected)].filter(Boolean).join(' · '));
+   const comparable=chosen.filter(({j})=>Number.isFinite(j.target)&&j.target>0&&Number.isFinite(j.good)),totalTarget=comparable.reduce((a,{j})=>a+j.target,0),good=comparable.reduce((a,{j})=>a+j.good,0);
+   if(totalTarget>0)lines.unshift('ஒப்பிடக்கூடிய Approved Target '+fmt(totalTarget)+' · Good '+fmt(good)+' · '+fmt(100*good/totalTarget)+'%');
+   if(!shift&&/இந்த\s*shift|current\s*shift/.test(q))lines.unshift('Shift A/B தனியாகக் குறிப்பிடப்படவில்லை; இன்றைய பதிவுகள் Shift பெயருடன் காட்டப்பட்டுள்ளன.');
