@@ -1,0 +1,8 @@
+{
+  "functions": [{
+    "source": "owner-functions",
+    "codebase": "henaam-v38-owner",
+    "predeploy": ["node \"$RESOURCE_DIR/capture-v38.mjs\""],
+    "ignore": ["node_modules", ".git", "owner.test.mjs", "firebase-debug.log"]
+  }]
+}

@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {answerOwner,canReadOwner,ownerData,validateScopes} from './owner-data.mjs';
+
+const model={
+  date:'2026-12-25',
+  finalDashboard:{
+    daily:[{date:'2026-12-25',target:1000,achieved:500,balance:500,achievement:50,hasReports:true,productionTargetQty:100,producedQty:60}],
+    monthly:[{date:'2026-12',target:5000,achieved:3000,balance:2000,achievement:60,hasReports:true}],
+    machines:[{machine:'CNC-2',target:150,comparableActual:132,balance:18,percent:88}],
+    amounts:{remaining:{quantity:39,value:8170}},
+    operators:[{name:'Fixture Person',percentage:88,salary:900,shiftPercentage:{A:88}}],
+    inserts:[{sku:'I-1',name:'Insert',remaining:39,internalSecret:'secret',history:[{machine:'CNC-2',status:'OPEN',lifeCount:130,
+      parts:[{edge:1,state:'Completed',total:130},{edge:2,state:'Running',total:null},{edge:3,state:'Unused',total:null}]}]}]
+  },
+  assistantApproved:[
+    {date:'2026-12-25',name:'Fixture Person',shift:'A',jobs:[{machine:'CNC-2',name:'J1',actual:134,good:132,rejected:2}]},
+    {date:'2026-12-25',pending:true,shift:'A',jobs:[{machine:'CNC-2',actual:999}]},
+    {date:'2026-12-25',shift:'B',jobs:[{machine:'CNC-2',actual:30}]}
+  ],
+  jobHistory:[{date:'2026-12-24',machine:'CNC-2',name:'J1',poNumber:'PO1',storageUrl:'secret'}]
+};
+
+test('owner grant fails closed, and cannot enable Admin, Operator or unknown scopes',()=>{
+  assert.equal(canReadOwner(null,null),false);
+  assert.equal(canReadOwner(null,{enabled:false,scopes:['reports']}),false);
+  assert.equal(canReadOwner(null,{enabled:true,scopes:['admin']}),false);
+  assert.equal(canReadOwner({active:true,role:'operator'},{enabled:true,scopes:['reports']}),false);
+  assert.equal(canReadOwner(null,{enabled:true,scopes:['reports']}),true);
+  assert.throws(()=>validateScopes(['reports','__proto__']));
+});
+
+test('owner output with only daily report excludes operators, private fields and other sections',()=>{
+  const data=ownerData(model,['reports'],0);
+  assert.deepEqual(Object.keys(data),['date','asOf','reports']);
+  assert.equal(data.reports.length,2);
+  assert.equal(data.reports[0].operator,undefined);
+  assert.doesNotMatch(JSON.stringify(data),/Fixture Person|999|secret|salary/);
+  assert.match(answerOwner('ஹலோ ஹேனாம் CNC2 A ஷிப்ட் ப்ரொடக்ஷன் எவ்வளவு?',data),/மொத்தம் 134.*நல்லது 132/);
+  assert.doesNotMatch(answerOwner('CNC2 A shift report',data),/மொத்தம் 30/);
+  assert.match(answerOwner('இன்சர்ட் இருப்பு',data),/Admin அனுமதி/);
+  assert.match(answerOwner('நேற்று CNC2 report',data),/இன்றைய/);
+});
+test('daily and monthly rupee targets, operator percentage and 3 edge states stay accurate',()=>{
+  const data=ownerData(model,['targets','reports','inserts','operators','history'],0);
+  assert.match(answerOwner('இன்று டார்கெட்',data),/₹1,000.*₹500/);
+  assert.match(answerOwner('இந்த மாதம் டார்கெட்',data),/₹5,000.*₹3,000/);
+  assert.match(answerOwner('இன்சர்ட் இருப்பு எவ்வளவு',data),/39.*₹8,170/);
+  assert.match(answerOwner('CNC2 இன்சர்ட் எட்ஜ்',data),/முடிந்தது 130.*ஓடுகிறது.*பயன்படுத்தவில்லை/);
+  assert.match(answerOwner('ஆபரேட்டர் A shift',data),/Fixture Person · 88%/);
+  assert.match(answerOwner('Job History PO1',data),/PO1/);
+  assert.doesNotMatch(JSON.stringify(data),/storageUrl|internalSecret|salary/);
+  assert.match(answerOwner('approve report',data),/Admin அனுமதி/);
+});
+test('verified current V38 calculations run on the server and distinguish absent production',async()=>{
+  await import('./v38-vendor/spark-compatible-core.js');
+  const {dashboardData}=await import('./v38-vendor/dashboard-data.mjs');
+  const data=dashboardData(globalThis.CNCV37,{settings:{dailyTargets:{'2026-12-25':1000},monthlyTurnover:{'2026-12':{target:5000}}}},'2026-12-25',{compactEdges:true});
+  const owner=ownerData(data,['targets'],0);
+  assert.equal(owner.targets.daily.target,1000);
+  assert.equal(owner.targets.monthly.target,5000);
+  assert.equal(owner.targets.daily.achieved,null);
+  assert.equal(owner.targets.monthly.achieved,null);
+});

@@ -1,0 +1,128 @@
+export const sections = Object.freeze(['targets','reports','inserts','operators','history']);
+
+export function validateScopes(value) {
+  if (!Array.isArray(value) || value.some(key=>!sections.includes(key))) throw Error('Invalid sections');
+  return [...new Set(value)];
+}
+
+export function canReadOwner(profile, grant) {
+  return profile?.active !== true && grant?.enabled === true &&
+    Array.isArray(grant.scopes) && grant.scopes.some(key=>sections.includes(key));
+}
+
+const safe = value=>Number.isFinite(value)?value:null;
+const txt = value=>typeof value==='string'?value:'';
+const rows = value=>Array.isArray(value)?value:[];
+const target = row=>({
+  target:safe(row.target),achieved:row.hasReports&&!row.rateMissing?safe(row.achieved):null,
+  balance:row.hasReports&&!row.rateMissing?safe(row.balance):null,
+  percentage:row.hasReports&&!row.rateMissing?safe(row.achievement):null,
+  piecesTarget:safe(row.productionTargetQty),pieces:safe(row.producedQty)
+});
+
+// Only fields named here can leave the server. In particular no UID, customer
+// contact, salaries, approved notes, document URLs or BOQ amounts are exported.
+export function ownerData(model, granted, asOf) {
+  const scope=new Set(validateScopes(granted));
+  const live=model.finalDashboard;
+  if(!live)throw Error('V38 dashboard projection unavailable');
+  const output={date:model.date,asOf};
+  if(scope.has('targets')) {
+    const day=rows(live.daily).find(row=>row.date===model.date);
+    const month=rows(live.monthly).find(row=>row.date===model.date.slice(0,7));
+    output.targets={
+      daily:day?target(day):null,
+      monthly:month?target(month):null,
+      machines:rows(live.machines).map(row=>({machine:txt(row.machine),target:safe(row.target),achieved:safe(row.comparableActual),balance:safe(row.balance),percentage:safe(row.percent)}))
+    };
+  }
+  if(scope.has('reports'))output.reports=rows(model.assistantApproved)
+    .filter(report=>!report.pending&&report.date===model.date)
+    .flatMap(report=>rows(report.jobs).map(job=>({
+      shift:txt(report.shift),machine:txt(job.machine),job:txt(job.name),
+      target:safe(job.target),actual:safe(job.actual),good:safe(job.good),rejected:safe(job.rejected),
+      percentage:safe(job.percent),...(scope.has('operators')?{operator:txt(report.name)}:{})
+    }))).slice(0,250);
+  if(scope.has('inserts')) {
+    const amounts = Object.fromEntries(['opening','used','remaining'].map(key=>[key,{
+      quantity:safe(live.amounts?.[key]?.quantity), value:safe(live.amounts?.[key]?.value)
+    }]));
+    output.inserts={amounts,list:rows(live.inserts).slice(0,200).map(item=>({
+      name:txt(item.name),sku:txt(item.sku),brand:txt(item.brand),grade:txt(item.grade),remaining:safe(item.remaining),
+      stockState:txt(item.stockState),
+      issues:rows(item.history).slice(0,30).map(issue=>({
+        date:txt(issue.date),machine:txt(issue.machine),
+        status:txt(issue.status),pieces:safe(issue.lifeCount),
+        edges:rows(issue.parts).filter(edge=>['Completed','Running','Unused'].includes(edge.state)).map(edge=>({
+          edge:safe(edge.edge),state:edge.state,pieces:safe(edge.total),start:safe(edge.start),end:safe(edge.end)
+        }))
+      }))
+    }))};
+  }
+  if(scope.has('operators'))output.operators=rows(live.operators).map(person=>({
+    name:txt(person.name||person.displayName||person.code),code:txt(person.code),shift:txt(person.shift),
+    percentage:safe(person.percentage),A:safe(person.shiftPercentage?.A),B:safe(person.shiftPercentage?.B)
+  })).slice(0,250);
+  if(scope.has('history'))output.history=rows(model.jobHistory).slice(0,300).map(job=>({
+    date:txt(job.date),machine:txt(job.machine),name:txt(job.name),part:txt(job.partNo),
+    drawing:txt(job.drawingNo),po:txt(job.poNumber),good:safe(job.good),rejected:safe(job.rejected)
+  }));
+  return output;
+}
+
+const fmt=value=>Number.isFinite(value)?new Intl.NumberFormat('en-IN',{maximumFractionDigits:1}).format(value):'பதிவு இல்லை';
+const norm=value=>String(value??'').normalize('NFKC').toLowerCase()
+  .replace(/[௦-௯]/g,c=>String(c.codePointAt(0)-0x0BE6))
+  .replace(/சிஎன்சி/g,'cnc').replace(/ஷிஃப்ட்|ஷிப்ட்/g,'shift');
+const denied='இந்தப் பகுதியைப் பார்க்க Admin அனுமதி தேவை.';
+const empty='இந்தத் தேர்வுக்கு ERP பதிவு கிடைக்கவில்லை.';
+
+export function answerOwner(question, data) {
+  const q=norm(question);
+  const machine=q.match(/\bcnc\s*-?\s*([1-5])(?=$|[^\d])/)?.[1];
+  const shift=(q.match(/\b([ab])\s*shift\b|\bshift\s*([ab])\b/)?.slice(1).find(Boolean)||'').toUpperCase();
+  const filter=row=>(!machine||row.machine==='CNC-'+machine)&&(!shift||row.shift===shift);
+  if(/\b(?:save|delete|approve|update|create)\b|அழி|சேமி|அப்ரூவ்|மாற்றிவிடு/.test(q))
+    return 'ஓனர் பார்வையில் ERP பதிவுகளை மாற்ற Admin அனுமதி தேவை.';
+  if(!q.trim())return 'உங்கள் கேள்வியை எழுதுங்கள்.';
+  if(/^(?:(?:ஹலோ|hello|hi)\s+)?(?:ஹேனாம்|henaam)[.! ]*$/u.test(q))
+    return 'வணக்கம். உற்பத்தி, இன்சர்ட் இருப்பு, ஆபரேட்டர் அல்லது Job History பற்றிக் கேளுங்கள்.';
+  if(/நேற்று|நேத்து|yesterday|\d{4}-\d\d-\d\d/.test(q)&&!/history|ஹிஸ்ட்ரி|வரலாறு/.test(q))
+    return 'இன்றைய அல்லது இந்த மாத ERP கணக்கைக் கேளுங்கள். பழைய ஜாப் விவரங்களுக்கு Job History பார்க்கவும்.';
+  if(/insert|இன்சர்ட்|இன்செர்ட்|இன்செட்|ஸ்டாக்|கையிருப்பு/.test(q)) {
+    if(!data.inserts)return denied;
+    if(machine||/edge|எட்ஜ்|எஜ்|ஓடிய|ஓடியிருக்|பீஸ் ஓட/.test(q)) {
+      const issues=data.inserts.list.flatMap(item=>item.issues.filter(issue=>issue.status==='OPEN'&&filter(issue))
+        .map(issue=>[item.name,issue.machine,issue.edges.map(e=>'E'+e.edge+' '+({Running:'ஓடுகிறது',Completed:'முடிந்தது',Unused:'பயன்படுத்தவில்லை'})[e.state]+(e.pieces===null?'':' '+fmt(e.pieces)+' பீஸ்')).join(', ')].join(' · ')));
+      return issues.length?issues.slice(0,15).join('\n'):empty;
+    }
+    return 'மீதமுள்ள இன்சர்ட் '+fmt(data.inserts.amounts.remaining.quantity)+' பீஸ் · மதிப்பு ₹'+fmt(data.inserts.amounts.remaining.value)+
+      '\nஇன்று பயன்படுத்தியது '+fmt(data.inserts.amounts.used.quantity)+' பீஸ்';
+  }
+  if(/operator|ஆபரேட்ட|ஆப்பரேட்ட|பெர்ஃபார்மன்ஸ்/.test(q)){
+    if(!data.operators)return denied;
+    const matched=data.operators.filter(row=>row.name&&q.includes(norm(row.name))||row.code&&q.includes(norm(row.code)));
+    const people=matched.length?matched:data.operators;
+    return people.length?people.slice(0,25).map(row=>row.name+' · '+fmt(shift?row[shift]:row.percentage)+'%').join('\n'):empty;
+  }
+  if(/history|ஹிஸ்ட்ரி|வரலாறு/.test(q)){
+    if(!data.history)return denied;
+    const matched=data.history.filter(row=>filter(row)&&(row.name&&q.includes(norm(row.name))||row.po&&q.includes(norm(row.po))));
+    const jobs=matched.length?matched:data.history.filter(filter);
+    return jobs.length?jobs.slice(0,15).map(row=>[row.date,row.machine,row.name,row.po&&'PO '+row.po,fmt(row.good)+' நல்ல பீஸ்'].filter(Boolean).join(' · ')).join('\n'):empty;
+  }
+  if(/target|டார்கெட்|மாதம்|monthly|இலக்கு/.test(q)&&(!machine||!shift)) {
+    if(!data.targets)return denied;
+    const period=machine?data.targets.machines.find(row=>filter(row)):/மாதம்|monthly|month/.test(q)?data.targets.monthly:data.targets.daily;
+    if(!period)return empty;
+    const unit=machine?'':'₹';
+    return 'இலக்கு '+unit+fmt(period.target)+' · சாதித்தது '+unit+fmt(period.achieved)+' · மீதி '+unit+fmt(period.balance)+' · சாதனை '+fmt(period.percentage)+'%'+
+      (!machine&&period.pieces!==null?' · உற்பத்தி '+fmt(period.pieces)+' பீஸ்':'');
+  }
+  if(machine||/production|ப்ரொடக்ஷன்|புரொடக்ஷன்|உற்பத்தி|ரிப்போர்ட்|report|ஓடியது/.test(q)){
+    if(!data.reports)return denied;
+    const reports=data.reports.filter(filter);
+    return reports.length?reports.slice(0,20).map(row=>[row.machine,'Shift '+row.shift,row.job,'மொத்தம் '+fmt(row.actual),'நல்லது '+fmt(row.good),'ரிஜெக்ட் '+fmt(row.rejected)].join(' · ')).join('\n'):empty;
+  }
+  return 'Daily Report, Target, Insert, Operator Percentage அல்லது Job History பற்றி தமிழில் கேளுங்கள்.';
+}

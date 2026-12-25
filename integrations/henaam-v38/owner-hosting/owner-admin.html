@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ta" data-henaam-mode="admin">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ஓனர் அணுகல் · HENAAM AI · SRU ERP V38</title>
+<link rel="stylesheet" href="./live/henaam-owner.css">
+<script defer src="https://www.gstatic.com/firebasejs/12.18.0/firebase-app-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/12.18.0/firebase-auth-compat.js"></script>
+<script defer src="./firebase-config.js"></script>
+<script type="module" src="./live/henaam-owner.mjs"></script>
+</head>
+<body>
+<header><span>HENAAM <b>AI</b></span><small>SRU ERP V38</small></header>
+<main id="app">
+<h1>ஓனர் அணுகல்</h1>
+<p id="status" role="status">உள்நுழைவைச் சரிபார்க்கிறது…</p>
+<form id="login" hidden>
+<label>மின்னஞ்சல்<input name="email" type="email" autocomplete="username" required></label>
+<label>கடவுச்சொல்<input name="password" type="password" autocomplete="current-password" required></label>
+<button>உள்நுழை</button>
+</form>
+<section id="work" hidden><button id="signout" type="button">வெளியேறு</button><div id="content"></div></section>
+</main>
+</body></html>

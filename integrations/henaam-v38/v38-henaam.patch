@@ -1,8 +1,29 @@
 diff --git a/public/dashboard.html b/public/dashboard.html
-index 9b0578513b17a28aa2efd14f315236b97e0a1c85..12fd72b10eb565c998aee7aaf52065c733e84582 100644
+index 9b0578513b17a28aa2efd14f315236b97e0a1c85..d24f256f227415fa991aa4633053f607b28c44ca 100644
 --- a/public/dashboard.html
 +++ b/public/dashboard.html
-@@ -850,4 +850,4 @@ primaryPages.filter(p=>(liveDashboard||!['Admin Task Board','Individual Reports'
+@@ -827,6 +827,20 @@ function connectAssistant(actions){
+       app.scrollIntoView?.({block:'start'});return true;
+     }
+   });
++  const henaamActions=document.createElement('p');
++  const ownerAccess=document.createElement('a');
++  ownerAccess.href='./owner-admin.html';ownerAccess.textContent='ஓனர் அணுகல் அமைப்பு';
++  const general=document.createElement('details');
++  const label=document.createElement('summary');label.textContent='ஹேனாம் · பொதுக் கேள்விகள்';
++  general.append(label);
++  general.addEventListener('toggle',()=>{
++    if(!general.open||general.querySelector('iframe'))return;
++    const panel=document.createElement('iframe');
++    panel.src='./henaam-ai.html';panel.title='ஹேனாம் AI தமிழ் உரையாடல்';
++    panel.style.cssText='width:100%;min-height:450px;border:0';
++    general.append(panel);
++  });
++  henaamActions.append(ownerAccess);host.append(henaamActions,general);
+   host.hidden=false;
+ }
+ globalThis.SRU_V38_DASHBOARD=Object.freeze({openIndividualReport:id=>{
+@@ -850,4 +864,4 @@ primaryPages.filter(p=>(liveDashboard||!['Admin Task Board','Individual Reports'
  if(location.hash==='#insert-inventory') activePage='Insert & CRM';
  markActive();
  if(liveDashboard){document.querySelector('main > .notice').textContent='Production பதிவுகள் ஏற்றப்படுகின்றன…';showLive();}else{document.querySelector('main > .notice').textContent='Preview mode · live Firebase மாற்றப்படாது.';show(activePage);}

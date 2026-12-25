@@ -1,0 +1,19 @@
+{
+  "approved-machine-margin.mjs": "7756d0441cd7fd510b43fbb98582919b8e73e3eab45d87eefb57ca0ee2a7a766",
+  "approved-report-cards.mjs": "613f77dd2a0c58cd3201be7be6f0179cce9f8acaf04ea5716e3f9a214bd02dc0",
+  "compact-edge-strip.mjs": "4e7b39ef6b4a7be3f212ffc356a6dc69e34e23b3813bca6f272efce016bf1b00",
+  "dashboard-data.mjs": "39b00570e7c18671521690267b0861de42edd574f1fa83a25cf59c40a2f9bda2",
+  "dashboard-final-data.mjs": "a79e7033d4bb4e8ce23d9e53767787dd7907a852c6932bd20f84738d2087e1a5",
+  "insert-edge-display.mjs": "e7ed3159172a94542424293dd52b41e4626b0f1b4d88430c59e303841ddae803",
+  "job-planning.mjs": "f90b2fd89595720ce41d6ce661bcae5fe905b4e61950cf8991c26e0e5407e750",
+  "job-production-history-ui.mjs": "f70b0d67a72f3e292d7491dc916987c47777ab5fc4daae158e75ec0dc74f4610",
+  "job-production-history.mjs": "74101d21c0385251d6995e2fcb614f38a63261f28eab2f23619f23f8bf088a96",
+  "job-status.mjs": "14ffe0a8b864e6eeb895060f3a489195bb5444d4dedec883f33fd9bfb2d0ab74",
+  "machine-planning-queue.mjs": "d71c9dded87f429a0eb372db06b5e0ee6c472b1f3cace7c4567d13f39f50a7ba",
+  "po-rate-revision.mjs": "02ad9539015343792e2a2126c1dd3cae9a49f833e0b71a8b9dcfcbb75aec0dc1",
+  "po-target-history.mjs": "b0dad2b3095166cff877c588c438239d0e616363c62dda75f2a20e46cd1885e8",
+  "production-follow-up.mjs": "ae8e1c10525c9fc43922e77b9b9b4860407958084c4470d7ebfd68b5a7d1756f",
+  "scoped-rotation-reports.mjs": "10580ef4eb9d055d55b0dccdde168255a57557471282ccde67c088db91459e7a",
+  "shift-output.mjs": "f4854234cbe772febb66a488538c4a817414eb5a82eec5984aa7f4536d0f027f",
+  "spark-compatible-core.js": "276feeb0db2872dbcdb8408dd60373651e8c2d175299c177258be2e957bdc530"
+}
