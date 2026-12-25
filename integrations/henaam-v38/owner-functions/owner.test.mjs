@@ -79,3 +79,23 @@ test('weekly view uses configured Monday to Sunday targets and verified running 
   assert.match(answerOwner('இன்னைக்கு எவ்வளவு இன்சர்ட் எடுத்தாங்க?',data),/4 இன்சர்ட்/);
   assert.equal(data.inserts.list[0].todayTaken,4);
 });
+
+test('B38 owner glance distinguishes running, planned and unverified machine activity',()=>{
+  const finishAt=Date.parse('2026-12-25T08:00:00Z');
+  const data=ownerData({...model,finalDashboard:{...model.finalDashboard,machines:[
+    {machine:'CNC-2',target:120},{machine:'CNC-3',target:80},{machine:'CNC-4',target:100},{machine:'VMC-1',target:60}
+  ]}},['targets','inserts'],0,{running:{
+    'CNC-2':{state:'RUNNING',job:'Housing',currentSide:2,next:'Hub',nextSide:1,finishAt,remainingQty:18},
+    'CNC-3':{state:'PLANNED',job:'Spindle Pad',currentSide:1},
+    'CNC-4':{state:'RUNNING',job:'Unverified private run',next:'Hidden Queue',uncertain:true},
+    'VMC-1':{state:'RUNNING',job:'Cover',currentSide:3}
+  }});
+  assert.match(answerOwner('எந்த மெஷினில் எந்த ஜாப் ஓடுகிறது?',data),/CNC-2.*Housing.*Side 2/);
+  assert.match(answerOwner('CNC2 அடுத்த ஜாப் என்ன?',data),/Hub.*Side 1/);
+  assert.match(answerOwner('VMCல் என்ன ஓடுது?',data),/VMC-1.*Cover/);
+  assert.equal(data.targets.machines[0].remainingQty,18);
+  assert.equal(data.targets.machines[1].running,'');
+  assert.equal(data.targets.machines[1].currentJob,'Spindle Pad');
+  assert.doesNotMatch(JSON.stringify(data),/Unverified private run|Hidden Queue/);
+  assert.match(answerOwner('மொத்த இன்சர்ட் ஸ்டாக் வேல்யூ?',data),/மொத்த இன்சர்ட் இருப்பு[\s\S]*இன்று பயன்படுத்தியது[\s\S]*மீதம்/);
+});

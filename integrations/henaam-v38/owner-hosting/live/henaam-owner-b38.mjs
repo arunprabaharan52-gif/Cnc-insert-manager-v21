@@ -82,9 +82,21 @@ function machines(rows){
     const track=element('div',undefined,'fd-track'),progress=element('i');
     progress.style.width=Math.min(100,Math.max(0,row.percentage??0))+'%';
     track.append(progress);summary.append(title,track);
-    const current=row.running?row.running+(row.side==null?'':' · Side '+row.side):row.state==='CHECK'?'Verify status':'—';
-    more.append(summary,grid([tile('Running Job',current),tile('Target',number(row.target,' pcs')),
-      tile('Actual',number(row.achieved,' pcs')),tile('Balance',number(row.balance,' pcs'))],'fd-machine-details'));
+    const status=row.state==='RUNNING'
+      ?'RUNNING'+(row.planChanged?' · PLAN CHANGED':'')+(row.previousSideReview?' · PREVIOUS SIDE REVIEW':'')
+      :row.state==='CHECK'?'CHECK MACHINE STATUS':row.state==='PLANNED'?'PLANNED · NOT STARTED':'IDLE';
+    const current=row.currentJob||row.running;
+    const side=(name,num)=>name?(name+(num==null?'':' · S'+num)):'—';
+    const finish=row.state==='RUNNING'&&row.remainingQty===0?'Quantity reached · verify'
+      :Number.isFinite(row.finishAt)?new Date(row.finishAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'2-digit',month:'short',hour:'numeric',minute:'2-digit'}):'—';
+    const glance=element('div',undefined,'fd-job-glance-grid');
+    for(const [label,text] of [['Status',status],['Current Job',side(current,row.side)],['Estimated finish if run continues',finish],['Next Job',side(row.nextJob,row.nextSide)]]){
+      const cell=element('span');cell.append(element('small',label),element('b',text));glance.append(cell);
+    }
+    summary.append(glance);
+    more.append(summary,grid([tile('Target',number(row.target,' pcs')),
+      tile('Actual',number(row.achieved,' pcs')),tile('Balance',number(row.balance,' pcs')),
+      tile('Remaining Job Quantity',number(row.remainingQty,' pcs'))],'fd-machine-details'));
     list.append(more);
   }
   return panel('Machine-wise Performance',list);
@@ -99,7 +111,7 @@ function inserts(items){
       grid([tile('Taken Today',number(item.todayTaken)),tile('Today Used',number(item.todayUsed)),tile('Remaining',number(item.remaining))]));
     for(const issue of item.issues){
       const detail=element('details',undefined,'fd-item');
-      detail.append(element('summary',[issue.date,issue.machine,issue.status].join(' · ')),
+      detail.append(element('summary',[issue.date,issue.machine,issue.job,issue.status].filter(Boolean).join(' · ')),
         tile('Verified completed-edge production',number(issue.pieces,' pcs')));
       const edges=element('ul',undefined,'edges');
       for(const edge of issue.edges){
@@ -116,8 +128,13 @@ export function dashboardPanels(data,operatorPane){
   const result=[];
   if(data.inserts){
     result.push(stock(data.inserts));
-    if(data.inserts.alerts?.length)result.push(panel('Alerts',table(['State','Insert','Remaining','Alert Threshold'],
-      data.inserts.alerts.map(row=>[row.state,row.name,number(row.remaining),number(row.threshold)]))));
+    const stockAlerts=data.inserts.alerts??[],edgeAlerts=data.inserts.edgeAlerts??[];
+    if(data.inserts.alerts)result.push(panel('Alerts',
+      stockAlerts.length?table(['State','Insert','Remaining','Alert Threshold'],
+        stockAlerts.map(row=>[row.state,row.name,number(row.remaining),number(row.threshold)])):element('p','No stock alerts recorded.','fd-caption'),
+      edgeAlerts.length?table(['Low Edge Life','Edge','Machine','Job','Actual','Expected'],
+        edgeAlerts.map(row=>[row.name,number(row.edge),row.machine,row.job,number(row.actual),number(row.expected)])):element('p','No edge life alerts recorded.','fd-caption')));
+
   }
   if(data.targets)result.push(performance(data.targets),machines(data.targets.machines));
   if(data.reportSummary?.shifts){
@@ -152,6 +169,14 @@ export function dashboardPanels(data,operatorPane){
   if(data.operators){
     const more=element('details',undefined,'fd-panel fd-expand');
     more.append(element('summary','Individual Operator Details'),operatorPane());result.push(more);
+  }
+  if(data.reportSummary?.incidents){
+    const more=element('details',undefined,'fd-panel fd-expand');
+    more.append(element('summary','Production loss & repeat incidents'),
+      table(['Machine','Reason','Lost min','Occurrences'],data.reportSummary.incidents.map(row=>[
+        row.machine,[row.reason,row.action].filter(Boolean).join(' · '),number(row.minutes),number(row.count)
+      ])));
+    result.push(more);
   }
   return result;
 }

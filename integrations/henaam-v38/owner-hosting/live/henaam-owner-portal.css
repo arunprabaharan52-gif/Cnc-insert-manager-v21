@@ -12,3 +12,12 @@ header.topbar{display:block;padding:0;color:#17324a;background:#fff}
 .owner-period{margin-bottom:12px}
 .owner-period [aria-pressed=true]{background:#112d49;color:#f5d898}
 [hidden]{display:none!important}
+.owner-assistant{background:#fefefe;border-bottom:1px solid #d7e2ec}
+.owner-assistant-panel{max-width:1220px;margin:auto;padding:10px 16px}
+.owner-assistant-panel h2{margin:0 0 5px;color:#10243d}
+.owner-assistant-panel form{margin:0;border:0;padding:0;display:flex;align-items:end;flex-wrap:wrap;gap:8px}
+.owner-assistant-panel form label{flex:1 1 260px}
+.owner-assistant-panel input:not([type=checkbox]){margin:3px 0 0}
+.owner-assistant-panel form .answer{flex:1 1 100%;margin:3px 0}
+.owner-assistant-panel form .answer:empty{display:none}
+.owner-assistant-panel .owner-brand{width:155px;margin:0 0 5px}

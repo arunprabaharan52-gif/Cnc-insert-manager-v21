@@ -4,6 +4,7 @@ const status=document.getElementById('status');
 const login=document.getElementById('login');
 const work=document.getElementById('work');
 const content=document.getElementById('content');
+const ownerAssistant=document.getElementById('owner-assistant');
 const config=globalThis.FIREBASE_CONFIG;
 const base='https://asia-southeast1-sru-erp-v38.cloudfunctions.net/';
 const labels={targets:'தினசரி / மாத இலக்கு',reports:'Daily Report',inserts:'இன்சர்ட் விவரம்',operators:'ஆபரேட்டர் சதவீதம்',history:'Job History'};
@@ -113,8 +114,12 @@ let ownerTab='Dashboard';
 function renderOwner(data) {
   if(data.history===undefined)ownerTab='Dashboard';
   const nav=el('nav',undefined,'owner-nav'), body=el('div',undefined,'fd-home');
-  const help=el('details',undefined,'fd-panel fd-expand');
-  help.append(el('summary','HENAAM AI'),assistant('henaamOwnerView','ஹேனாம் AI','Ask in Tamil or English'));
+  if(!ownerAssistant.firstElementChild){
+    const help=assistant('henaamOwnerView','HENAAM AI','எந்த மெஷினில் எந்த ஜாப் ஓடுகிறது?');
+    help.className='owner-assistant-panel';
+    ownerAssistant.replaceChildren(help);
+  }
+  ownerAssistant.hidden=false;
   const tabs=[];
   const draw=()=>{
     const showHistory=ownerTab==='Job History';
@@ -131,7 +136,7 @@ function renderOwner(data) {
   const actions=el('div',undefined,'owner-actions');
   actions.append(nav,button('Refresh',refresh));
   draw();
-  content.replaceChildren(actions,body,help);
+  content.replaceChildren(actions,body);
 }
 
 async function refresh(){
@@ -153,7 +158,9 @@ async function refresh(){
     const {grants}=await api('henaamOwnerAccess',{action:'list'});
     if(sequence!==current)return;
     renderAdmin(grants);notice('');
-  }catch(error){if(current===sequence){content.replaceChildren();notice(error.message);}}
+  }catch(error){if(current===sequence){content.replaceChildren();
+    if(ownerAssistant){ownerAssistant.replaceChildren();ownerAssistant.hidden=true;}
+    notice(error.message);}}
 }
 
 function renderAdmin(grants){
@@ -209,6 +216,7 @@ if(config?.projectId!=='sru-erp-v38'||!globalThis.firebase){
   document.getElementById('signout').onclick=()=>auth.signOut();
   auth.onAuthStateChanged(async user=>{
     ++sequence;login.hidden=Boolean(user);work.hidden=!user;content.replaceChildren();
+    if(ownerAssistant){ownerAssistant.replaceChildren();ownerAssistant.hidden=true;}
     if(!user){notice('Sign in with your SRU V38 owner account.');return;}
     if(mode==='owner'&&!user.emailVerified){
       notice('Verify your owner email address.');

@@ -62,10 +62,17 @@ export function ownerData(model, granted, asOf, {running={},dailyTargets={}}={})
       status:{running:safe(live.counts?.running),pending:safe(live.counts?.pending),held:safe(live.counts?.held),review:safe(live.counts?.review)},
       machines:rows(live.machines).map(row=>{
         const plan=running[row.machine];
+        const verified=plan&&!plan.uncertain;
+        const isRunning=verified&&plan.state==='RUNNING';
+        const isPlanned=verified&&plan.state==='PLANNED';
         return {machine:txt(row.machine),target:safe(row.target),achieved:safe(row.comparableActual),balance:safe(row.balance),percentage:safe(row.percent),
-          running:plan?.state==='RUNNING'&&!plan.uncertain?txt(plan.job):'',
-          side:plan?.state==='RUNNING'&&!plan.uncertain?safe(plan.currentSide):null,
-          state:plan?.uncertain?'CHECK':plan?.state==='RUNNING'?'RUNNING':'NO RUN VERIFIED'};
+          running:isRunning?txt(plan.job):'',currentJob:isRunning||isPlanned?txt(plan.job):'',
+          side:isRunning||isPlanned?safe(plan.currentSide):null,
+          state:plan?.uncertain?'CHECK':isRunning?'RUNNING':isPlanned?'PLANNED':'NO RUN VERIFIED',
+          nextJob:verified?txt(plan.next):'',nextSide:verified?safe(plan.nextSide):null,
+          finishAt:isRunning?safe(plan.finishAt):null,remainingQty:isRunning?safe(plan.remainingQty):null,
+          planChanged:isRunning&&Boolean(plan.planChanged||plan.emergencyPending),
+          previousSideReview:isRunning&&Boolean(plan.previousSideReview)};
       })
     };
   }
@@ -78,6 +85,9 @@ export function ownerData(model, granted, asOf, {running={},dailyTargets={}}={})
         ['percentage','target','produced','good','reject'].map(field=>[field,safe(shifts?.[key]?.[field])])
       )]))
     };
+    output.reportSummary.incidents=rows(live.incidents).slice(0,40).map(row=>({
+      machine:txt(row.machine),reason:txt(row.reason),action:txt(row.action),minutes:safe(row.minutes),count:safe(row.count)
+    }));
     output.reports=rows(model.assistantApproved)
     .filter(report=>!report.pending&&report.date===model.date)
     .flatMap(report=>rows(report.jobs).map(job=>({
@@ -91,6 +101,7 @@ export function ownerData(model, granted, asOf, {running={},dailyTargets={}}={})
       quantity:safe(live.amounts?.[key]?.quantity), value:safe(live.amounts?.[key]?.value)
     }]));
     output.inserts={amounts,alerts:rows(live.stockAlerts).map(a=>({name:txt(a.name||a.sku),state:txt(a.state),remaining:safe(a.remaining),threshold:safe(a.threshold)})),
+      edgeAlerts:rows(live.edgeAlerts).slice(0,40).map(a=>({name:txt(a.name),machine:txt(a.machine),job:txt(a.job),edge:safe(a.edge),actual:safe(a.actual),expected:safe(a.expected)})),
       taken:safe(live.insertToday?.taken),running:safe(live.insertToday?.running),
       completedEdges:safe(live.insertToday?.completed),rejected:safe(live.insertToday?.rejected),list:rows(live.inserts).slice(0,200).map(item=>({
       name:txt(item.name),sku:txt(item.sku),brand:txt(item.brand),grade:txt(item.grade),remaining:safe(item.remaining),
@@ -98,7 +109,7 @@ export function ownerData(model, granted, asOf, {running={},dailyTargets={}}={})
       todayTaken:rows(model.assistantIssues).filter(issue=>issue.date===model.date&&issue.sku===item.sku).reduce((sum,issue)=>sum+(safe(issue.quantity)??0),0),
       stockState:txt(item.stockState),
       issues:rows(item.history).slice(0,30).map(issue=>({
-        date:txt(issue.date),machine:txt(issue.machine),
+        date:txt(issue.date),machine:txt(issue.machine),job:txt(issue.job),
         status:txt(issue.status),pieces:safe(issue.lifeCount),
         edges:rows(issue.parts).filter(edge=>['Completed','Running','Unused'].includes(edge.state)).map(edge=>({
           edge:safe(edge.edge),state:edge.state,pieces:safe(edge.total),start:safe(edge.start),end:safe(edge.end)
@@ -150,9 +161,11 @@ const empty='இந்தத் தேர்வுக்கு ERP பதிவ�
 
 export function answerOwner(question, data) {
   const q=norm(question);
-  const machine=q.match(/\bcnc\s*-?\s*([1-5])(?=$|[^\d])/)?.[1];
-  const shift=(q.match(/\b([ab])\s*shift\b|\bshift\s*([ab])\b/)?.slice(1).find(Boolean)||'').toUpperCase();
-  const filter=row=>(!machine||row.machine==='CNC-'+machine)&&(!shift||row.shift===shift);
+  const cnc=q.match(/\bcnc\s*-?\s*([1-5])(?=$|[^\d])/)?.[1];
+  const other=q.match(/\b(vmc|vtl)(?:\s*-?\s*1)?\b/)?.[1]?.toUpperCase();
+  const machine=cnc?'CNC-'+cnc:other;
+  const shift=(q.match(/\b([ab])\s*(?:shift\b|ஷிப்ட்)|\bshift\s*([ab])\b/)?.slice(1).find(Boolean)||'').toUpperCase();
+  const filter=row=>(!machine||(row.machine?.toUpperCase().replace(/\s+/g,'-')===machine||row.machine?.toUpperCase()===machine+'-1'))&&(!shift||row.shift===shift);
   if(/\b(?:save|delete|approve|update|create)\b|அழி|சேமி|அப்ரூவ்|மாற்றிவிடு/.test(q))
     return 'ஓனர் பார்வையில் ERP பதிவுகளை மாற்ற Admin அனுமதி தேவை.';
   if(!q.trim())return 'உங்கள் கேள்வியை எழுதுங்கள்.';
@@ -171,6 +184,12 @@ export function answerOwner(question, data) {
         .map(issue=>[item.name,issue.machine,issue.edges.map(e=>'E'+e.edge+' '+({Running:'ஓடுகிறது',Completed:'முடிந்தது',Unused:'பயன்படுத்தவில்லை'})[e.state]+(e.pieces===null?'':' '+fmt(e.pieces)+' பீஸ்')).join(', ')].join(' · ')));
       return issues.length?issues.slice(0,15).join('\n'):empty;
     }
+    if(/stock value|மொத்த|தொடக்க|opening|today used|பயன்படுத்திய|செலவான/.test(q)&&!named.length){
+      const {opening,used,remaining}=data.inserts.amounts;
+      return 'மொத்த இன்சர்ட் இருப்பு '+fmt(opening.quantity)+' பீஸ் · ₹'+fmt(opening.value)+
+        '\nஇன்று பயன்படுத்தியது '+fmt(used.quantity)+' பீஸ் · ₹'+fmt(used.value)+
+        '\nமீதம் '+fmt(remaining.quantity)+' பீஸ் · ₹'+fmt(remaining.value);
+    }
     if(named.length)return matching.map(item=>item.name+' · மீதி '+fmt(item.remaining)+' பீஸ் · இன்று பயன்படுத்தியது '+fmt(item.todayUsed)+' பீஸ்').join('\n');
     return 'மீதமுள்ள இன்சர்ட் '+fmt(data.inserts.amounts.remaining.quantity)+' பீஸ் · மதிப்பு ₹'+fmt(data.inserts.amounts.remaining.value)+
       '\nஇன்று பயன்படுத்தியது '+fmt(data.inserts.amounts.used.quantity)+' பீஸ்';
@@ -187,10 +206,19 @@ export function answerOwner(question, data) {
     const jobs=matched.length?matched:data.history.filter(filter);
     return jobs.length?jobs.slice(0,15).map(row=>[row.date,row.machine,row.name,row.po&&'PO '+row.po,fmt(row.good)+' நல்ல பீஸ்'].filter(Boolean).join(' · ')).join('\n'):empty;
   }
-  if(/running|இப்ப.*ஓட|என்ன.*ஓடுது|தற்போது.*ஓட/.test(q)&&!shift){
+  const asksNext=/next job|அடுத்த.*ஜாப்/.test(q);
+  const asksRun=/running|current job|which.*machine|இப்ப.*ஓட|என்ன.*ஓடுது|எந்த.*ஓட|தற்போது.*ஓட|finish|முடியும்/.test(q);
+  if(asksNext||asksRun){
     if(!data.targets)return denied;
-    return data.targets.machines.filter(filter).map(row=>row.machine+' · '+(row.running||'Running பதிவு உறுதி இல்லை')+
-      (row.side==null?'':' · Side '+row.side)).join('\n')||empty;
+    const machines=data.targets.machines.filter(filter);
+    return machines.map(row=>{
+      if(asksNext)return row.machine+' · '+(row.nextJob?row.nextJob+(row.nextSide==null?'':' · Side '+row.nextSide):'அடுத்த ஜாப் பதிவு இல்லை');
+      if(row.state==='CHECK')return row.machine+' · மெஷின் நிலையை உறுதிசெய்ய வேண்டும்';
+      if(row.state==='PLANNED')return row.machine+' · '+row.currentJob+' · திட்டமிடப்பட்டது, தொடங்கவில்லை';
+      if(!row.running)return row.machine+' · Running பதிவு உறுதி இல்லை';
+      const finish=Number.isFinite(row.finishAt)?new Date(row.finishAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'';
+      return row.machine+' · '+row.running+(row.side==null?'':' · Side '+row.side)+(finish?' · எதிர்பார்க்கும் முடிவு '+finish:'');
+    }).join('\n')||empty;
   }
   if(/target|டார்கெட்|மாதம்|monthly|வார|weekly|இலக்கு/.test(q)&&(!machine||!shift)) {
     if(!data.targets)return denied;
