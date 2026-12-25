@@ -3,7 +3,7 @@ import {getAuth} from 'firebase-admin/auth';
 import {getDatabase} from 'firebase-admin/database';
 import {onRequest} from 'firebase-functions/v2/https';
 import {defineSecret,defineString} from 'firebase-functions/params';
-import {answerOwner,canReadOwner,ownerData,sections,validateScopes} from './owner-data.mjs';
+import {answerOwner,canReadOwner,ownerData,operatorHistory,sections,validateScopes} from './owner-data.mjs';
 
 const project='sru-erp-v38';
 const databaseURL='https://sru-erp-v38-default-rtdb.asia-southeast1.firebasedatabase.app';
@@ -55,13 +55,16 @@ function wrap(task) {
 async function buildModel(root,date) {
   calculator??=(async()=>{
     await import('./v38-vendor/spark-compatible-core.js');
-    return (await import('./v38-vendor/dashboard-data.mjs')).dashboardData;
+    const {dashboardData}=await import('./v38-vendor/dashboard-data.mjs');
+    const {dashboardMachineJobs}=await import('./v38-vendor/dashboard-job-glance.mjs');
+    return {dashboardData,dashboardMachineJobs};
   })();
-  const getDashboard=await calculator;
+  const {dashboardData,dashboardMachineJobs}=await calculator;
   const snap=await Promise.all(atPath.map(async key=>[key,await read(root,key)]));
   const data=Object.fromEntries(snap.filter(([key])=>!key.startsWith('publicMaster/')));
   data.publicMaster={operators:snap[1][1],inserts:snap[2][1]};
-  return getDashboard(globalThis.CNCV37,data,date,{compactEdges:true});
+  const C=globalThis.CNCV37;
+  return {model:dashboardData(C,data,date,{compactEdges:true}),running:dashboardMachineJobs(C,data),dailyTargets:data.settings?.dailyTargets||{}};
 }
 
 export const henaamOwnerAccess=onRequest(options,wrap(async(body,{root,auth,user})=>{
@@ -100,11 +103,19 @@ export const henaamOwnerView=onRequest(options,wrap(async(body,{root,user})=>{
   const scopes=grant.scopes.filter(key=>sections.includes(key));
   if(body.question!==undefined&&!validQuestion(body.question))throw fail(400,'Enter a question up to 1,000 characters.');
   const date=zone.format(new Date());
-  const result=ownerData(await buildModel(root,date),scopes,Date.now());
+  if(body.operatorCode!==undefined&&(!scopes.includes('operators')||typeof body.operatorCode!=='string'||body.operatorCode.length>80))
+    throw fail(403,'Operator history permission required.');
+  const {model,running,dailyTargets}=await buildModel(root,date);
+  const result=ownerData(model,scopes,Date.now(),{running,dailyTargets});
   const [currentProfile,currentGrant]=await rights();
   if(!canReadOwner(currentProfile,currentGrant)||JSON.stringify(currentGrant)!==JSON.stringify(grant))
     throw fail(403,'Owner permissions changed. Reopen the dashboard.');
   if(body.question!==undefined)return {answer:answerOwner(body.question,result),asOf:result.asOf};
+  if(body.operatorCode!==undefined){
+    const history=operatorHistory(model,body.operatorCode);
+    if(!history)throw fail(404,'A unique operator record was not found.');
+    return {history,asOf:result.asOf};
+  }
   return {scopes,data:result};
 }));
 

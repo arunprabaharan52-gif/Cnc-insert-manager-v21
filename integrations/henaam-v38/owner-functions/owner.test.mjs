@@ -62,3 +62,20 @@ test('verified current V38 calculations run on the server and distinguish absent
   assert.equal(owner.targets.daily.achieved,null);
   assert.equal(owner.targets.monthly.achieved,null);
 });
+
+test('weekly view uses configured Monday to Sunday targets and verified running jobs only',()=>{
+  const date='2026-12-25';
+  const live={...model.finalDashboard,insertToday:{taken:4,running:2,completed:3},
+    machines:[...model.finalDashboard.machines,{machine:'CNC-3',target:10}]};
+  const data=ownerData({...model,finalDashboard:live,assistantIssues:[{date,sku:'I-1',quantity:4}]},
+    ['targets','inserts'],0,{
+      dailyTargets:{'2026-12-21':200,'2026-12-25':1000,'2026-12-26':300,'2026-12-28':999},
+      running:{'CNC-2':{state:'RUNNING',job:'Housing',currentSide:2},'CNC-3':{state:'RUNNING',job:'Unverified',uncertain:true}}
+    });
+  assert.deepEqual([data.targets.weekly.from,data.targets.weekly.to,data.targets.weekly.target,data.targets.weekly.achieved],['2026-12-21','2026-12-27',1500,500]);
+  assert.match(answerOwner('இந்த வார இலக்கு',data),/₹1,500/);
+  assert.match(answerOwner('இப்ப எந்த CNC2 ஜாப் ஓடுது?',data),/Housing.*Side 2/);
+  assert.doesNotMatch(JSON.stringify(data),/Unverified/);
+  assert.match(answerOwner('இன்னைக்கு எவ்வளவு இன்சர்ட் எடுத்தாங்க?',data),/4 இன்சர்ட்/);
+  assert.equal(data.inserts.list[0].todayTaken,4);
+});

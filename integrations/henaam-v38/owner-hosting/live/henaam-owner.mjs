@@ -82,14 +82,18 @@ function ownerSections(data) {
   const out=[];
   if(data.targets) {
     const cards=el('div',null,'grid');
-    for(const [label,row] of [['இன்று',data.targets.daily],['இந்த மாதம்',data.targets.monthly]]){
+    for(const [label,row] of [['இன்று',data.targets.daily],['இந்த வாரம்',data.targets.weekly],['இந்த மாதம்',data.targets.monthly]]){
       const card=el('article');card.append(el('h3',label),
         el('p','இலக்கு '+fmt(row?.target,'₹')),el('p','சாதித்தது '+fmt(row?.achieved,'₹')),
         el('p','மீதம் '+fmt(row?.balance,'₹')),el('p','சாதனை '+fmt(row?.percentage)+(row?.percentage==null?'':'%')),
-        el('p','உற்பத்தி '+fmt(row?.pieces)+' பீஸ்'));
+        ...(row?.pieces!=null?[el('p','உற்பத்தி '+fmt(row.pieces)+' பீஸ்')]:[]));
+      if(row?.from)card.append(el('small',row.from+' முதல் '+row.to+' · இலக்கு பதிவு செய்யப்பட்ட நாட்கள் '+row.plannedDays));
       cards.append(card);
     }
     out.push(section(labels.targets,cards));
+    out.push(section('இப்போது ஓடும் ஜாப்',table(['மெஷின்','ஜாப்','Side','இன்றைய இலக்கு (பீஸ்)','சாதனை %'],
+      data.targets.machines.map(row=>[row.machine,row.running||(row.state==='CHECK'?'நிலை உறுதிசெய்ய வேண்டும்':'Running பதிவு இல்லை'),
+        row.side??'—',fmt(row.target),fmt(row.percentage)]))));
   }
   if(data.reports){
     const withOperator=data.operators!==undefined;
@@ -103,9 +107,10 @@ function ownerSections(data) {
     for(const [key,label] of [['opening','தொடக்க இருப்பு'],['used','இன்று பயன்படுத்தியது'],['remaining','மீதம்']]){
       const card=el('article');card.append(el('strong',label),el('p',fmt(data.inserts.amounts[key].quantity)+' பீஸ் · '+fmt(data.inserts.amounts[key].value,'₹')));cards.append(card);
     }
-    box.append(cards);
+    box.append(cards,el('p','இன்று எடுத்தது '+fmt(data.inserts.taken)+' இன்சர்ட் · தற்போது ஓடுவது '+fmt(data.inserts.running)+' இன்சர்ட் · இன்று முடிந்த எட்ஜ்கள் '+fmt(data.inserts.completedEdges)));
     for(const item of data.inserts.list){
       const group=el('details');group.append(el('summary',[item.name,item.sku,fmt(item.remaining)+' பீஸ்',item.stockState].filter(Boolean).join(' · ')));
+      group.append(el('p','இன்று எடுத்தது '+fmt(item.todayTaken)+' · இன்று பயன்படுத்தியது '+fmt(item.todayUsed)+' பீஸ்'));
       group.append(el('p','சாம்பல் · பயன்படுத்தவில்லை | பச்சை · ஓடுகிறது | சிவப்பு · முடிந்தது'));
       for(const issue of item.issues){
         const card=el('article');card.append(el('strong',[issue.date,issue.machine,issue.status].join(' · ')),
@@ -123,15 +128,42 @@ function ownerSections(data) {
     }
     out.push(section(labels.inserts,box));
   }
-  if(data.operators)out.push(section(labels.operators,table(['ஆபரேட்டர்','ஷிப்ட்','மொத்தம் %','A %','B %'],
-    data.operators.map(row=>[row.name,row.shift,fmt(row.percentage),fmt(row.A),fmt(row.B)]))));
+  if(data.operators){
+    const box=el('div');
+    box.append(table(['ஆபரேட்டர்','ஷிப்ட்','இன்று %','A %','B %'],
+      data.operators.map(row=>[row.name,row.shift,fmt(row.percentage),fmt(row.A),fmt(row.B)])));
+    const history=el('details'),picker=el('select'),output=el('div');
+    const heading=el('summary','ஆபரேட்டர் வாரியாக முந்தைய ரிப்போர்ட்');
+    picker.setAttribute('aria-label','ஆபரேட்டரைத் தேர்வு செய்யுங்கள்');
+    const none=el('option','ஆபரேட்டரைத் தேர்வு செய்யுங்கள்');none.value='';picker.append(none);
+    for(const person of data.operators.filter(row=>row.historyAvailable)){
+      const option=el('option',person.name+' · '+person.code);option.value=person.code;picker.append(option);
+    }
+    output.setAttribute('aria-live','polite');
+    let request=0;
+    picker.addEventListener('change',async()=>{
+      const current=++request;
+      if(!picker.value){output.replaceChildren();return;}
+      output.textContent='முந்தைய ரிப்போர்ட்டைப் பெறுகிறது…';
+      try{
+        const {history:record}=await api('henaamOwnerView',{operatorCode:picker.value});
+        if(current!==request)return;
+        output.replaceChildren(el('p',record.name+' · '+record.from+' முதல் '+record.to+
+          ' · இந்த வாரம் '+fmt(record.week)+'% · இந்த மாதம் '+fmt(record.month)+'%'),
+          table(['தேதி','ஷிப்ட்','மெஷின்','ஜாப்','இலக்கு','நல்ல பீஸ்','ரிஜெக்ட்','சாதனை %'],
+            record.reports.map(row=>[row.date,row.shift,row.machine,row.job,fmt(row.target),fmt(row.good),fmt(row.rejected),fmt(row.percentage)])));
+      }catch(error){if(current===request)output.textContent=error.message;}
+    });
+    history.append(heading,picker,output);box.append(history);out.push(section(labels.operators,box));
+  }
   if(data.history){
     const box=el('div'),search=el('input'),results=el('div');
     search.type='search';search.placeholder='ஜாப், PO, Drawing No. தேடுங்கள்';search.setAttribute('aria-label','Job History தேடல்');
     const update=()=>{const q=search.value.trim().toLowerCase();results.replaceChildren(table(['தேதி','மெஷின்','ஜாப்','PO','Drawing','நல்ல பீஸ்','ரிஜெக்ட்'],
       data.history.filter(row=>[row.name,row.po,row.drawing,row.part].some(x=>x.toLowerCase().includes(q)))
         .map(row=>[row.date,row.machine,row.name,row.po,row.drawing,fmt(row.good),fmt(row.rejected)])));};
-    search.addEventListener('input',update);update();box.append(search,results);out.push(section(labels.history,box));
+    search.addEventListener('input',update);update();box.append(search,results);
+    const optional=el('details');optional.append(el('summary',labels.history+' பார்க்க'),box);out.push(optional);
   }
   return out;
 }
@@ -149,7 +181,11 @@ async function refresh(){
       const {data}=await api('henaamOwnerView');
       if(sequence!==current)return;
       const rendered=new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'}).format(new Date(data.asOf));
-      content.replaceChildren(button('புதுப்பி',refresh),assistant('henaamOwnerView','ஹேனாமிடம் கேளுங்கள்','இன்றைய CNC2 உற்பத்தி எவ்வளவு?'),...ownerSections(data));
+      const panels=ownerSections(data);
+      const help=el('details');
+      help.append(el('summary','ஹேனாமிடம் கேளுங்கள்'),
+        assistant('henaamOwnerView','தமிழ் உதவியாளர்','இன்றைய CNC2 உற்பத்தி எவ்வளவு?'));
+      content.replaceChildren(button('புதுப்பி',refresh),...panels.slice(0,data.targets?2:1),help,...panels.slice(data.targets?2:1));
       notice('ERP தேதி '+data.date+' · புதுப்பிப்பு '+rendered+' IST');return;
     }
     const {grants}=await api('henaamOwnerAccess',{action:'list'});
@@ -163,7 +199,7 @@ function renderAdmin(grants){
   email.type='email';email.required=true;caption.append(email);form.append(caption);
   const checkboxes=new Map();
   for(const [scope,label] of Object.entries(labels)){
-    const item=el('label',label,'choice'),field=el('input');field.type='checkbox';item.prepend(field);form.append(item);checkboxes.set(scope,field);
+    const item=el('label',label,'choice'),field=el('input');field.type='checkbox';field.checked=true;item.prepend(field);form.append(item);checkboxes.set(scope,field);
   }
   const save=el('button','அனுமதி சேமி');form.append(save);
   form.addEventListener('submit',async event=>{

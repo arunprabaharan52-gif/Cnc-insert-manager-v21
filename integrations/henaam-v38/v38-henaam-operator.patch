@@ -1,0 +1,183 @@
+diff --git a/public/live/operator-form.mjs b/public/live/operator-form.mjs
+index c4c498b7cca574fb48bac9a785405337fa688c9b..1fe3f6cc54827a0e39f2d0227d04f2a31e43a873 100644
+--- a/public/live/operator-form.mjs
++++ b/public/live/operator-form.mjs
+@@ -11,6 +11,7 @@ import {insertPickRows,pickOptions} from './insert-quick-pick.mjs';
+ import {TOOL_POSITIONS,namedPosition,positionLabel} from './insert-positions.mjs';
+ import {workChoices,suggestedWork,progressText,fixedCycle,cycleInput,SCRAP_REASONS,scrapDelay} from './operator-quick-entry.mjs';
+ import {addTamilMic,assertConfirmedVoiceScope} from './tamil-dictation.mjs?v=voice-capture4';
++import {amPmGuidance,correctionAction,correctionLabels,lowOutputQuestion,speakGuidance} from './henaam-operator.mjs?v=1';
+ import {addDelayReasonTools} from './operator-delay-reasons.mjs?v=delay-reasons1';
+ import {projectClose} from './job-auto-close.mjs';
+ import {entryMinutes,machineShiftMinutes,parseCycle,parseCycleSeconds,CYCLE_INPUT_HELP} from './operator-report.mjs?v=report-machine-side1';
+@@ -189,6 +190,7 @@ export async function mountOperatorForm({document,bridge,today,watch,machineStat
+     for(const card of visible){
+       const b=allowed.find(x=>x.batchId===field(card,'Job / Drawing').value);
+       const op=card.selectedOperation?.()||values(b?.operations).find(o=>o.number===Number(field(card,'Machine / Side').value));
++      delete card.dataset.performancePercent;
+       const cells=qsa(card,'.summary-strip b');
+       for(const cell of cells)cell.textContent='—';
+       const formula=qs(card,'[data-target-formula]');
+@@ -787,6 +789,52 @@ export async function mountOperatorForm({document,bridge,today,watch,machineStat
+       if(key==='scrap'){wrapper.hidden=true;wrapper.nextElementSibling.hidden=true;wrapper.nextElementSibling.dataset.scrapVoice='';}
+     }
+     info.after(notes);notes.before(scrapRow);
++    const henaam=document.createElement('section');
++    henaam.className='field-note';henaam.dataset.henaamOperator='';
++    const henaamHeading=document.createElement('strong');henaamHeading.textContent='ஹேனாம் AI · ஆபரேட்டர் வழிகாட்டுதல்';
++    const guide=document.createElement('p');guide.setAttribute('role','status');
++    guide.textContent='Job, Side, Cycle Time ஆகியவற்றைச் சரிபார்த்து பதிவு செய்யுங்கள்.';
++    const hear=document.createElement('button');hear.type='button';hear.textContent='🔊 ஹேனாமைக் கேள்';
++    const statusLabel=document.createElement('label'),correction=document.createElement('select');
++    statusLabel.textContent='சரி செய்த நிலை';correction.dataset.henaamCorrection='';
++    setOptions(correction,'நிலையைத் தேர்வு செய்யுங்கள்',Object.entries(correctionLabels));
++    statusLabel.append(correction);statusLabel.hidden=true;
++    const draftHandover=document.createElement('button');
++    draftHandover.type='button';draftHandover.textContent='அடுத்த ஷிப்டுக்கு வரைவு';draftHandover.hidden=true;
++    henaam.append(henaamHeading,guide,hear,statusLabel,draftHandover);notes.before(henaam);
++    let spoken='',shiftNoticePanel=null;
++    const showGuide=(message,automatic=true)=>{
++      guide.textContent=message;
++      if(automatic&&spoken!==message){spoken=message;speakGuidance(document,message);}
++    };
++    const askLow=()=>{
++      const message=lowOutputQuestion(card.dataset.performancePercent);
++      statusLabel.hidden=!message;draftHandover.hidden=!message||!shiftNoticePanel;
++      if(!message){if(spoken.includes('90 சதவீதத்துக்குக் கீழே'))spoken='';return;}
++      notes.open=true;
++      showGuide(message);
++    };
++    card.askHenaamLow=askLow;
++    hear.onclick=()=>{if(!speakGuidance(document,guide.textContent))guide.textContent+=' · தமிழ் குரல் கிடைக்கவில்லை; திரையில் படிக்கலாம்.';};
++    correction.addEventListener('change',()=>{
++      if(correction.value==='NEXT_SHIFT')showGuide('அடுத்த ஷிப்டில் என்ன செய்ய வேண்டும்? Corrective Action புலத்தில் மைக்கில் சொல்லுங்கள்.');
++      else if(correction.value==='RESOLVED')showGuide('எப்படி சரி செய்தீர்கள்? Corrective Action புலத்தில் மைக்கில் சொல்லுங்கள்.');
++    });
++    draftHandover.onclick=()=>{
++      const note=shiftNoticePanel?.querySelector('[aria-label="Shift notice text"]'),op=selectedOperation();
++      const reason=qs(card,'[data-job-cost-note="reason"]').value.trim();
++      const action=qs(card,'[data-job-cost-note="action"]').value.trim();
++      if(!note||!op||date.value!==today()||!reason||!correction.value){
++        showGuide('இன்றைய Job, காரணம் மற்றும் சரி செய்த நிலையை முதலில் பதிவு செய்யுங்கள்.');return;
++      }
++      try{correctionAction({percent:card.dataset.performancePercent,reason,status:correction.value,action});}
++      catch(error){showGuide(error.message);return;}
++      const message=[machineLabel(op.machine),selected()?.jobName,'Side '+op.number,'காரணம்: '+reason,
++        correctionLabels[correction.value],action&&'நடவடிக்கை: '+action].filter(Boolean).join(' · ');
++      if(!note.value.trim()||note.value===message)note.value=message;
++      else {showGuide('ஏற்கெனவே ஒரு வரைவு உள்ளது. அதைச் சரிபார்த்த பிறகு இந்தக் குறிப்பைச் சேர்க்கவும்.');}
++      shiftNoticePanel.open=true;note.focus();
++    };
+     card.updateDelayTools=addDelayReasonTools(notes);
+     const syncScrap=()=>{
+       scrapMore.hidden=!scrapCheck.checked;
+@@ -850,6 +898,7 @@ export async function mountOperatorForm({document,bridge,today,watch,machineStat
+       job.disabled=true;jobSearch.disabled=true;side.disabled=true;emergencyToggle.disabled=true;
+       setReportClock(card,'Out',at);
+       decideClose(true);
++      refreshTiming();askLow();
+       const hint=(finished?'Job entry closed · Report not submitted · ':'Paused · ')+machineLabel(scope.machine)+' · '+at+' IST. இந்த Job-க்கு ஓட்டிய பீஸ்கள்/Reject, In time, Cycle ஆகியவற்றைச் சரிபார்க்கவும்.';
+       info.textContent=hint;
+       const cards=qsa(editors,':scope > section');
+@@ -883,6 +932,7 @@ export async function mountOperatorForm({document,bridge,today,watch,machineStat
+     close.addEventListener('click',()=>{
+       if(card.dataset.entryClosed==='true'){markOpen();info.textContent='';return;}
+       decideClose(true);refreshTiming();
++      if(card.dataset.entryClosed==='true')askLow();
+     });
+     function setupInsert(block,slot){
+       block.dataset.insertSlot=String(slot);
+@@ -1542,14 +1592,27 @@ export async function mountOperatorForm({document,bridge,today,watch,machineStat
+     field(card,'Actual cycle (min:sec)').addEventListener('blur',e=>{normalizeCycleField(e.target,card);refreshTiming();});
+     card.addEventListener('input',refreshTiming);
+     card.addEventListener('change',event=>{
+-      if(event.target.matches('input,select')){
++      if(event.target.matches('[aria-label="In period"],[aria-label="Out period"]')){
++        const clock=clockFields(card);
++        try{
++          const message=amPmGuidance({elapsed:entryMinutes(clock).elapsed,shift:profile.shift,
++            inPeriod:qs(card,'[aria-label="In period"]').value,outPeriod:qs(card,'[aria-label="Out period"]').value});
++          if(message)showGuide(message);
++        }catch{/* The form's current validation explains any missing time. */}
++      }
++      if(event.target.matches('[data-insert-action="NEW"]'))showGuide('New Insert தேர்வு செய்யப்பட்டது. Insert-ஐத் தேர்வு செய்து, Actual Cycle Time பதிவு செய்யுங்கள்.');
++      if(event.target.matches('input,select')&&!event.target.matches('[data-henaam-correction]')){
+         if(card.dataset.entryClosed==='true'){markOpen();info.textContent='';}
+         decideClose(Boolean(card.dataset.pausedMachine));
+       }
+       refreshTiming();
+     });
++    card.addEventListener('click',event=>{
++      if(event.target.closest('[data-insert-action="NEW"]'))
++        showGuide('New Insert தேர்வு செய்த பிறகு, Insert-ஐத் தேர்வு செய்து Actual Cycle Time பதிவு செய்யுங்கள்.');
++    });
+     if(shifts?.compose){
+-      const panel=document.createElement('details');panel.className='report-help shift-notice-send';
++      const panel=document.createElement('details');shiftNoticePanel=panel;panel.className='report-help shift-notice-send';
+       const title=document.createElement('summary');title.textContent='Next Shift · Send voice / note';panel.append(title);
+       handoverCard.after(panel);
+       card.syncShiftNotice=shifts.compose(panel,()=>{
+@@ -1601,7 +1664,11 @@ export async function mountOperatorForm({document,bridge,today,watch,machineStat
+     const note=document.getElementById('reportNote').value;
+     const [shiftReason="",shiftAction=""]=note.split('|').map(x=>x.trim());
+     const reason=qs(card,'[data-job-cost-note="reason"]').value.trim()||shiftReason;
+-    const action=qs(card,'[data-job-cost-note="action"]').value.trim()||shiftAction;
++    const actionText=qs(card,'[data-job-cost-note="action"]').value.trim()||shiftAction;
++    let action;
++    try{action=correctionAction({percent:card.dataset.performancePercent,reason:qs(card,'[data-job-cost-note="reason"]').value,
++      status:qs(card,'[data-henaam-correction]').value,action:actionText});}
++    catch(error){card.askHenaamLow?.();qs(card,'[data-henaam-operator]').scrollIntoView?.({block:'center'});throw error;}
+     if(reason.length>200||action.length>200)
+       throw Error('The job reason and action each allow 200 characters. Enter a shorter job-specific reason/action; the Shift Note remains unchanged.');
+     const insertUsages=(card.managedInsertSelected?.()?[]:qsa(card,'[data-insert-slot]')).flatMap(block=>{
+@@ -1714,7 +1781,8 @@ export async function mountOperatorForm({document,bridge,today,watch,machineStat
+     const rows=cardsForDraft().flatMap((card,slot)=>{
+       const scope=canonicalDraftRow(card,slot);
+       if(!scope)return [];
+-      return [{...scope,inputs:draftControls(card).map(el=>el.value),scrap:qs(card,'[data-scrap-removed]').checked}];
++      return [{...scope,inputs:draftControls(card).map(el=>el.value),scrap:qs(card,'[data-scrap-removed]').checked,
++        henaamCorrection:qs(card,'[data-henaam-correction]').value}];
+     });
+     return {date:date.value,machinePlan:chosen(),rows,note:draftNote.value,...(/^[a-f0-9]{64}$/.test(state.attempt?.signature)?{attempt:state.attempt}:{})};
+   }
+@@ -1731,6 +1799,7 @@ export async function mountOperatorForm({document,bridge,today,watch,machineStat
+     for(const {c,row,controls} of rows){
+       const scrap=qs(c,'[data-scrap-removed]');scrap.checked=row.scrap===true;
+       controls.forEach((el,j)=>{el.value=row.inputs[j];});
++      if(Object.hasOwn(correctionLabels,row.henaamCorrection))qs(c,'[data-henaam-correction]').value=row.henaamCorrection;
+       scrap.dispatchEvent(new document.defaultView.Event('change',{bubbles:true}));
+     }
+     draftNote.value=typeof saved.note==='string'?saved.note.slice(0,500):'';
+@@ -1745,6 +1814,7 @@ export async function mountOperatorForm({document,bridge,today,watch,machineStat
+     try{
+       for(const box of [document.getElementById('reportNote'),...qsa(editors,'section:not([hidden]) [data-job-cost-note]')])
+         assertConfirmedVoiceScope(box);
++      refreshTiming();
+       const edgeNotes=[];
+       const machinePlan=chosen(),jobs=qsa(editors,':scope > section').map(card=>makeJob(card,edgeNotes)).filter(Boolean);
+       if(machinePlan.length!==Number(machineCount.value)||jobs.length===0||machinePlan.some(m=>!jobs.some(job=>sameMachine(job.machine,m))))
+diff --git a/public/live/operator-start.mjs b/public/live/operator-start.mjs
+index 8cd4b30091b0a3269b7a14064f951bb1f5999c7a..5753ff08c8bb3fd9b648c17297b8538a721dcfa6 100644
+--- a/public/live/operator-start.mjs
++++ b/public/live/operator-start.mjs
+@@ -2,7 +2,7 @@ import {capKnownOwnReport} from './po-target-history.mjs?v=po-target1';
+ import {mountShiftComposer,mountShiftInbox,noticeScope} from './shift-notice.mjs?v=voice-handover4';
+ import {readMachineQueue} from './machine-planning-queue.mjs?v=flex-plan1';
+ import {createReportBridge} from './firebase-report-bridge.mjs?v=learning1';
+-import {mountOperatorForm} from './operator-form.mjs?v=learning1';
++import {mountOperatorForm} from './operator-form.mjs?v=henaam-guidance1';
+ import {writeMachineStatus,resolveLiveRoute} from './job-status.mjs?v=flex-plan1';
+ import {mountTemporaryEmergency} from './temporary-emergency-ui.mjs?v=unplanned-name1';
+ import {operatorMonth} from './operator-month.mjs?v=daily-polish1';
+diff --git a/public/operator-demo.html b/public/operator-demo.html
+index b115d668533dfd7e6f6960ad40911d79dc35db50..255cc853817e3c50aacac6da999c07a3e1070930 100644
+--- a/public/operator-demo.html
++++ b/public/operator-demo.html
+@@ -157,6 +157,6 @@ if(globalThis.SRU_V38_RELEASE_APPROVED===true){
+  document.getElementById('reportSalary').closest('.field').hidden=true;
+  document.getElementById('globalStatus').textContent='Checking operator access and assigned jobs…';
+ }</script>
+-<script type="module" src="./live/operator-start.mjs?v=learning1"></script>
++<script type="module" src="./live/operator-start.mjs?v=henaam-guidance1"></script>
+ </body>
+ </html>

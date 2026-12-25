@@ -4,6 +4,7 @@
   "compact-edge-strip.mjs": "4e7b39ef6b4a7be3f212ffc356a6dc69e34e23b3813bca6f272efce016bf1b00",
   "dashboard-data.mjs": "39b00570e7c18671521690267b0861de42edd574f1fa83a25cf59c40a2f9bda2",
   "dashboard-final-data.mjs": "a79e7033d4bb4e8ce23d9e53767787dd7907a852c6932bd20f84738d2087e1a5",
+  "dashboard-job-glance.mjs": "74a7dbe6f1b7e804a89dbc3cfbb27317c9148ddc85d8f5c24354f27a83bcb7eb",
   "insert-edge-display.mjs": "e7ed3159172a94542424293dd52b41e4626b0f1b4d88430c59e303841ddae803",
   "job-planning.mjs": "f90b2fd89595720ce41d6ce661bcae5fe905b4e61950cf8991c26e0e5407e750",
   "job-production-history-ui.mjs": "f70b0d67a72f3e292d7491dc916987c47777ab5fc4daae158e75ec0dc74f4610",
@@ -15,5 +16,6 @@
   "production-follow-up.mjs": "ae8e1c10525c9fc43922e77b9b9b4860407958084c4470d7ebfd68b5a7d1756f",
   "scoped-rotation-reports.mjs": "10580ef4eb9d055d55b0dccdde168255a57557471282ccde67c088db91459e7a",
   "shift-output.mjs": "f4854234cbe772febb66a488538c4a817414eb5a82eec5984aa7f4536d0f027f",
-  "spark-compatible-core.js": "276feeb0db2872dbcdb8408dd60373651e8c2d175299c177258be2e957bdc530"
+  "spark-compatible-core.js": "276feeb0db2872dbcdb8408dd60373651e8c2d175299c177258be2e957bdc530",
+  "temporary-emergency.mjs": "e02f31a3e53a42492258232f5c11bdd90245d4161b0beec86ea763df247e454f"
 }

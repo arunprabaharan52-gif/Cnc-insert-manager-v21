@@ -78,3 +78,26 @@ Admin-only page after creating that account in SRU V38 Firebase Authentication.
 The current private ChatGPT Sites preview is a separate publication. The active
 standalone page in this integration, once deployed, is `/henaam-ai.html` on
 SRU V38; the same page is used inside its Admin ERP screen.
+
+## Owner dashboard and Operator guidance
+
+Apply `v38-henaam-operator.patch` against the exact current V38 Operator
+assets in addition to the Admin patch. Include the helper in
+`owner-hosting/live/`. Owner opens daily, configured weekly and monthly
+targets, current verified runs, insert/issue/edge and today's report summaries.
+Open an operator's approved history by operator code; open Job History on
+demand. A weekly target is the sum of configured daily targets for Monday
+through Sunday, with the number of configured days shown.
+
+The Operator screen uses the existing V38 calculation and reason/action
+fields. A known result below 90% prompts in Tamil at Job Close and is checked
+again before report submission. The existing Tamil dictation remains
+scope-bound and requires the operator to confirm transcribed text. Choosing a
+resolution writes its text into the existing corrective action. The next-shift
+button makes a draft in the existing machine/job-scoped composer for review and
+explicit Send. It preserves existing drafts and does not upload photos. Tamil
+audio is available when a Tamil system/browser voice is installed.
+
+Run `node --test integrations/henaam-v38/operator-guidance.test.mjs` from the
+repository root. Before production release test the Operator's microphone,
+low-performance close/save and next-shift receipt on a real V38 preview.

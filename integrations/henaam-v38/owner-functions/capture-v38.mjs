@@ -14,7 +14,7 @@ const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const capture=process.argv.includes('--capture');
 const expected=capture?null:JSON.parse(await readFile(manifest,'utf8'));
 const files=new Map();
-let pending=['dashboard-data.mjs','spark-compatible-core.js'];
+let pending=['dashboard-data.mjs','dashboard-job-glance.mjs','spark-compatible-core.js'];
 await mkdir(dest,{recursive:true});
 while(pending.length){
   const current=[...new Set(pending)].filter(name=>!files.has(name));
