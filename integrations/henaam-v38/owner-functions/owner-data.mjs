@@ -43,7 +43,7 @@ function weeklyTarget(date,daily,dailyTargets) {
     percentage:total>0&&achieved!==null?100*achieved/total:null};
 }
 
-export function ownerData(model, granted, asOf, {running={},dailyTargets={}}={}) {
+export function ownerData(model, granted, asOf, {running={},dailyTargets={},completedJobs=[]}={}) {
   const scope=new Set(validateScopes(granted));
   const live=model.finalDashboard;
   if(!live)throw Error('V38 dashboard projection unavailable');
@@ -127,11 +127,7 @@ export function ownerData(model, granted, asOf, {running={},dailyTargets={}}={})
       historyAvailable:Boolean(person.code)&&counts.get(person.code)===1
     })).slice(0,250);
   }
-  if(scope.has('history'))output.history=rows(model.jobHistory).slice(0,300).map(job=>({
-    date:txt(job.date),machine:txt(job.machine),name:txt(job.name),part:txt(job.partNo),
-    drawing:txt(job.drawingNo),po:txt(job.poNumber),good:safe(job.good),rejected:safe(job.rejected),
-    cycleSeconds:safe(job.cycleSeconds),setupMinutes:safe(job.setupMinutes),runMinutes:safe(job.runMinutes)
-  }));
+  if(scope.has('history'))output.history=completedJobs;
   return output;
 }
 
@@ -204,7 +200,7 @@ export function answerOwner(question, data) {
     if(!data.history)return denied;
     const matched=data.history.filter(row=>filter(row)&&(row.name&&q.includes(norm(row.name))||row.po&&q.includes(norm(row.po))));
     const jobs=matched.length?matched:data.history.filter(filter);
-    return jobs.length?jobs.slice(0,15).map(row=>[row.date,row.machine,row.name,row.po&&'PO '+row.po,fmt(row.good)+' நல்ல பீஸ்'].filter(Boolean).join(' · ')).join('\n'):empty;
+    return jobs.length?jobs.slice(0,15).map(row=>[row.date,row.machine,row.name,row.po&&'PO '+row.po,row.status,fmt(row.quantity)+' பீஸ்'].filter(Boolean).join(' · ')).join('\n'):empty;
   }
   const asksNext=/next job|அடுத்த.*ஜாப்/.test(q);
   const asksRun=/running|current job|which.*machine|இப்ப.*ஓட|என்ன.*ஓடுது|எந்த.*ஓட|தற்போது.*ஓட|finish|முடியும்/.test(q);

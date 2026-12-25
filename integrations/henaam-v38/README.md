@@ -111,3 +111,11 @@ company header, dashboard styles, and owner-authorized Dashboard and Job
 History tabs. Admin forms and mutations are absent. Owner answers use the
 same grant-filtered data as the dashboard. After the updated Owner Function
 and Hosting are deployed, verify Owner login and revoke access during a session.
+
+The Owner Dashboard opens by default after authorization. Its compact microphone
+supports “Hello Henaam” after the visitor enables the browser microphone, and
+speaks in Tamil when a Tamil device voice is installed. The owner history is
+restricted to V38 batches in FINAL PROCESS COMPLETE or DISPATCH READY status.
+The saved Job File and each file request independently verify the owner grant,
+job completion, and file membership. The existing Admin archive still handles
+writes. A legacy record without a completed V38 batch cannot appear here.

@@ -21,3 +21,12 @@ header.topbar{display:block;padding:0;color:#17324a;background:#fff}
 .owner-assistant-panel form .answer{flex:1 1 100%;margin:3px 0}
 .owner-assistant-panel form .answer:empty{display:none}
 .owner-assistant-panel .owner-brand{width:155px;margin:0 0 5px}
+.owner-voice-row{max-width:1220px;margin:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:5px 16px}
+.owner-voice-row img{height:auto;display:block}
+.owner-voice-row strong{color:#10243d}
+.owner-voice-row button{padding:3px 10px;min-height:40px}
+.owner-voice-text summary{font-size:.88rem;padding:4px 0}
+.owner-voice-text form{margin:0;padding:7px}
+.owner-voice-status{max-width:1220px;margin:0 auto;padding:0 16px 7px;font-size:.9rem;white-space:pre-wrap}
+.owner-history-files{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px}
+.owner-history-files img{display:block;max-width:100%;height:auto;margin-top:8px}

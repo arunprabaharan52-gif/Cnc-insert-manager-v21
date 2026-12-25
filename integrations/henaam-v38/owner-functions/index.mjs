@@ -5,6 +5,8 @@ import {onRequest} from 'firebase-functions/v2/https';
 import {defineSecret,defineString} from 'firebase-functions/params';
 import {answerOwner,canReadOwner,ownerData,operatorHistory,sections,validateScopes} from './owner-data.mjs';
 
+import {completedJob,completedJobList,loadJobFile,loadJobFileBytes,validJobFileKey} from './owner-job-files.mjs';
+
 const project='sru-erp-v38';
 const databaseURL='https://sru-erp-v38-default-rtdb.asia-southeast1.firebasedatabase.app';
 const allowedOrigins=['https://sru-erp-v38.web.app','https://sru-erp-v38.firebaseapp.com','https://henaam-ai.arunprabaharan52.chatgpt.site'];
@@ -52,9 +54,13 @@ function wrap(task) {
     }
   };
 }
+async function v38Core(){
+  await import('./v38-vendor/spark-compatible-core.js');
+  return globalThis.CNCV37;
+}
 async function buildModel(root,date) {
   calculator??=(async()=>{
-    await import('./v38-vendor/spark-compatible-core.js');
+    await v38Core();
     const {dashboardData}=await import('./v38-vendor/dashboard-data.mjs');
     const {dashboardMachineJobs}=await import('./v38-vendor/dashboard-job-glance.mjs');
     return {dashboardData,dashboardMachineJobs};
@@ -64,7 +70,7 @@ async function buildModel(root,date) {
   const data=Object.fromEntries(snap.filter(([key])=>!key.startsWith('publicMaster/')));
   data.publicMaster={operators:snap[1][1],inserts:snap[2][1]};
   const C=globalThis.CNCV37;
-  return {model:dashboardData(C,data,date,{compactEdges:true}),running:dashboardMachineJobs(C,data),dailyTargets:data.settings?.dailyTargets||{}};
+  return {model:dashboardData(C,data,date,{compactEdges:true}),running:dashboardMachineJobs(C,data),dailyTargets:data.settings?.dailyTargets||{},C,data};
 }
 
 export const henaamOwnerAccess=onRequest(options,wrap(async(body,{root,auth,user})=>{
@@ -105,11 +111,31 @@ export const henaamOwnerView=onRequest(options,wrap(async(body,{root,user})=>{
   const date=zone.format(new Date());
   if(body.operatorCode!==undefined&&(!scopes.includes('operators')||typeof body.operatorCode!=='string'||body.operatorCode.length>80))
     throw fail(403,'Operator history permission required.');
-  const {model,running,dailyTargets}=await buildModel(root,date);
-  const result=ownerData(model,scopes,Date.now(),{running,dailyTargets});
-  const [currentProfile,currentGrant]=await rights();
-  if(!canReadOwner(currentProfile,currentGrant)||JSON.stringify(currentGrant)!==JSON.stringify(grant))
-    throw fail(403,'Owner permissions changed. Reopen the dashboard.');
+  const verifyGrant=async()=>{
+    const [currentProfile,currentGrant]=await rights();
+    if(!canReadOwner(currentProfile,currentGrant)||JSON.stringify(currentGrant)!==JSON.stringify(grant))
+      throw fail(403,'Owner permissions changed. Reopen the dashboard.');
+  };
+  if(body.jobId!==undefined){
+    if(!scopes.includes('history')||!validJobFileKey(body.jobId))throw fail(403,'Job History permission required.');
+    const verifiedJob=async()=>{
+      const order=await read(root,'workOrders/'+body.jobId);
+      const batch=validJobFileKey(order?.batchId)?await read(root,'productionBatches/'+order.batchId):null;
+      const job=completedJob(await v38Core(),body.jobId,order,batch);
+      if(!job)throw fail(404,'Completed Job File not found.');
+      return job;
+    };
+    const job=await verifiedJob();
+    const file=body.photo!==undefined;
+    const value=await (file?loadJobFileBytes(root,job,body.photo):loadJobFile(root,job));
+    if(!value)throw fail(404,'Saved file not found.');
+    await Promise.all([verifyGrant(),verifiedJob()]);
+    return file?{file:value}:{job:value};
+  }
+  const {model,running,dailyTargets,C,data}=await buildModel(root,date);
+  const completedJobs=scopes.includes('history')?completedJobList(C,data):[];
+  const result=ownerData(model,scopes,Date.now(),{running,dailyTargets,completedJobs});
+  await verifyGrant();
   if(body.question!==undefined)return {answer:answerOwner(body.question,result),asOf:result.asOf};
   if(body.operatorCode!==undefined){
     const history=operatorHistory(model,body.operatorCode);

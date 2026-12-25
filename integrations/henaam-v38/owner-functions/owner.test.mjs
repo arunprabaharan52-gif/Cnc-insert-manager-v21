@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {answerOwner,canReadOwner,ownerData,validateScopes} from './owner-data.mjs';
+import {completedJobList,loadJobFile,loadJobFileBytes} from './owner-job-files.mjs';
 
 const model={
   date:'2026-12-25',
@@ -42,7 +43,7 @@ test('owner output with only daily report excludes operators, private fields and
   assert.match(answerOwner('நேற்று CNC2 report',data),/இன்றைய/);
 });
 test('daily and monthly rupee targets, operator percentage and 3 edge states stay accurate',()=>{
-  const data=ownerData(model,['targets','reports','inserts','operators','history'],0);
+  const data=ownerData(model,['targets','reports','inserts','operators','history'],0,{completedJobs:[{name:'J1',machine:'CNC-2',po:'PO1',status:'DISPATCH READY'}]});
   assert.match(answerOwner('இன்று டார்கெட்',data),/₹1,000.*₹500/);
   assert.match(answerOwner('இந்த மாதம் டார்கெட்',data),/₹5,000.*₹3,000/);
   assert.match(answerOwner('இன்சர்ட் இருப்பு எவ்வளவு',data),/39.*₹8,170/);
@@ -98,4 +99,32 @@ test('B38 owner glance distinguishes running, planned and unverified machine act
   assert.equal(data.targets.machines[1].currentJob,'Spindle Pad');
   assert.doesNotMatch(JSON.stringify(data),/Unverified private run|Hidden Queue/);
   assert.match(answerOwner('மொத்த இன்சர்ட் ஸ்டாக் வேல்யூ?',data),/மொத்த இன்சர்ட் இருப்பு[\s\S]*இன்று பயன்படுத்தியது[\s\S]*மீதம்/);
+});
+
+test('completed Job Files require the V38 final process state and never serve another job’s photo',async()=>{
+  await import('./v38-vendor/spark-compatible-core.js');
+  const C=globalThis.CNCV37;
+  const done={batchId:'B1',inspectionComplete:true,oilingComplete:true,packingComplete:true,dispatchReady:true,
+    operations:[{number:1,machine:'CNC-2',state:'COMPLETE',completedQty:50}]};
+  const data={
+    workOrders:{jobA:{batchId:'B1',jobName:'Housing',poNumber:'PO-1',quantity:50},
+      jobB:{batchId:'B2',jobName:'Pending'},jobC:{batchId:'B3',jobName:'Unpacked'},jobD:{batchId:'B4',jobName:'Cancelled'}},
+    productionBatches:{B1:done,B2:{...done,batchId:'B2',operations:[{state:'RUNNING'}]},
+      B3:{...done,batchId:'B3',packingComplete:false},B4:{...done,batchId:'B4',jobCancellation:{reason:'Cancelled'}}}
+  };
+  const [job]=completedJobList(C,data);
+  assert.deepEqual(completedJobList(C,data).map(value=>value.id),['jobA']);
+  const own={jobId:'jobA',kind:'JAWS',side:1,machine:'CNC-2',title:'JF PHOTO Jaw',fileName:'jaw.png',createdAt:5};
+  const paths={'jobArchive/photoA':own,'jobArchive/photoB':{...own,jobId:'jobB'},
+    'jobArchiveFiles/photoA':{name:'jaw.png',bytes:Buffer.from([137,80,78,71,13,10,26,10]).toString('base64')}};
+  const root={child(path){return {
+    get:async()=>({val:()=>paths[path]}),
+    orderByChild:()=>({equalTo:()=>({get:async()=>({val:()=>({photoA:own,captionA:{
+      jobId:'jobA',kind:'TRIAL',title:'JOB_FILE_PHOTO_NAME_V1',side:1,machine:'CNC-2',createdAt:10,
+      change:'{"id":"photoA","name":"Jaw setup"}'
+    }})})})})
+  };}};
+  assert.equal((await loadJobFile(root,job)).files[0].caption,'Jaw setup');
+  assert.equal((await loadJobFileBytes(root,job,{source:'archive',id:'photoA'})).mime,'image/png');
+  assert.equal(await loadJobFileBytes(root,job,{source:'archive',id:'photoB'}),null);
 });

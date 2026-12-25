@@ -1,3 +1,4 @@
+import {mountOwnerVoice} from './henaam-owner-voice.mjs';
 import {dashboardPanels,jobHistoryPanel} from './henaam-owner-b38.mjs';
 const mode=document.documentElement.dataset.henaamMode;
 const status=document.getElementById('status');
@@ -26,17 +27,6 @@ async function api(endpoint,body={}){
   if(!response.ok)throw Error(data.error||'V38 சேவையிலிருந்து பதில் கிடைக்கவில்லை.');
   if(auth.currentUser?.uid!==current.uid)throw Error('உள்நுழைவு மாறிவிட்டது.');
   return data;
-}
-function table(headers,items){
-  if(!items.length)return el('p','No recorded details.');
-  const box=el('div',null,'scroll'),t=el('table'),head=el('thead'),tr=el('tr'),body=el('tbody');
-  for(const label of headers){const th=el('th',label);th.scope='col';tr.append(th);}
-  head.append(tr);
-  for(const item of items){const row=el('tr');for(const value of item)row.append(el('td',value));body.append(row);}
-  t.append(head,body);box.append(t);return box;
-}
-function section(label,child){
-  const wrapper=el('section');wrapper.append(el('h2',label),child);return wrapper;
 }
 function button(text,handler) {
   const node=el('button',text);node.type='button';node.addEventListener('click',handler);return node;
@@ -80,45 +70,12 @@ function assistant(endpoint,label,placeholder) {
   });
   return wrap;
 }
-function operatorPane(data) {
-  if(data.operators){
-    const box=el('div');
-    box.append(table(['Operator','Shift','Today %','A %','B %'],
-      data.operators.map(row=>[row.name,row.shift,fmt(row.percentage),fmt(row.A),fmt(row.B)])));
-    const history=el('details'),picker=el('select'),output=el('div');
-    const heading=el('summary','Previous Operator Reports');
-    picker.setAttribute('aria-label','Select operator');
-    const none=el('option','Select operator');none.value='';picker.append(none);
-    for(const person of data.operators.filter(row=>row.historyAvailable)){
-      const option=el('option',person.name+' · '+person.code);option.value=person.code;picker.append(option);
-    }
-    output.setAttribute('aria-live','polite');
-    let request=0;
-    picker.addEventListener('change',async()=>{
-      const current=++request;
-      if(!picker.value){output.replaceChildren();return;}
-      output.textContent='Loading previous reports…';
-      try{
-        const {history:record}=await api('henaamOwnerView',{operatorCode:picker.value});
-        if(current!==request)return;
-        output.replaceChildren(el('p',record.name+' · '+record.from+' to '+record.to+
-          ' · This week '+fmt(record.week)+'% · This month '+fmt(record.month)+'%'),
-          table(['Date','Shift','Machine','Job','Target','Good pcs','Reject','Achievement %'],
-            record.reports.map(row=>[row.date,row.shift,row.machine,row.job,fmt(row.target),fmt(row.good),fmt(row.rejected),fmt(row.percentage)])));
-      }catch(error){if(current===request)output.textContent=error.message;}
-    });
-    history.append(heading,picker,output);box.append(history);return box;
-  }
-}
 let ownerTab='Dashboard';
 function renderOwner(data) {
   if(data.history===undefined)ownerTab='Dashboard';
   const nav=el('nav',undefined,'owner-nav'), body=el('div',undefined,'fd-home');
-  if(!ownerAssistant.firstElementChild){
-    const help=assistant('henaamOwnerView','HENAAM AI','எந்த மெஷினில் எந்த ஜாப் ஓடுகிறது?');
-    help.className='owner-assistant-panel';
-    ownerAssistant.replaceChildren(help);
-  }
+  if(!ownerAssistant.firstElementChild)
+    mountOwnerVoice(ownerAssistant,async question=>(await api('henaamOwnerView',{question})).answer);
   ownerAssistant.hidden=false;
   const tabs=[];
   const draw=()=>{
@@ -126,7 +83,7 @@ function renderOwner(data) {
     for(const link of tabs){
       if(link.textContent===ownerTab)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
     }
-    body.replaceChildren(...(showHistory?[jobHistoryPanel(data.history)]:dashboardPanels(data,()=>operatorPane(data))));
+    body.replaceChildren(...(showHistory?[jobHistoryPanel(data.history,body=>api('henaamOwnerView',body))]:dashboardPanels(data)));
   };
   for(const name of ['Dashboard',...(data.history===undefined?[]:['Job History'])]){
     const link=el('a',name);link.href=name==='Dashboard'?'#dashboard':'#job-history';

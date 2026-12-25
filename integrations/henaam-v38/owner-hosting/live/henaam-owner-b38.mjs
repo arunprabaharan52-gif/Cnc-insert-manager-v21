@@ -124,7 +124,7 @@ function inserts(items){
   }
   outer.append(list);return outer;
 }
-export function dashboardPanels(data,operatorPane){
+export function dashboardPanels(data){
   const result=[];
   if(data.inserts){
     result.push(stock(data.inserts));
@@ -166,10 +166,6 @@ export function dashboardPanels(data,operatorPane){
     tile('Inserts Taken',number(data.inserts.taken)),tile('Running Edges',number(data.inserts.running)),
     tile('Completed Edges',number(data.inserts.completed)),tile('Insert Rejection',number(data.inserts.rejected))
   ])),inserts(data.inserts.list));
-  if(data.operators){
-    const more=element('details',undefined,'fd-panel fd-expand');
-    more.append(element('summary','Individual Operator Details'),operatorPane());result.push(more);
-  }
   if(data.reportSummary?.incidents){
     const more=element('details',undefined,'fd-panel fd-expand');
     more.append(element('summary','Production loss & repeat incidents'),
@@ -180,18 +176,77 @@ export function dashboardPanels(data,operatorPane){
   }
   return result;
 }
-export function jobHistoryPanel(records){
-  const label=element('label','Search Job History');
-  const filter=element('input');filter.type='search';filter.placeholder='Job, PO, Part or Drawing No.';
-  const results=element('div');
-  label.append(filter);
+function action(label,run){
+  const button=element('button',label);button.type='button';button.onclick=run;return button;
+}
+function fileView(job,request){
+  const out=element('div');
+  out.append(element('h3',job.name),element('p',[job.company,job.po&&'PO '+job.po,job.drawing&&'Drawing '+job.drawing,job.revision&&'Rev '+job.revision].filter(Boolean).join(' · ')),
+    table(['Side','Machine','Quantity','Cycle','Program'],job.operations.map(row=>[row.side,row.machine,number(row.completedQty,' pcs'),number(row.cycleMinutes,' min'),row.program])));
+  for(const sheet of job.sheets){
+    const section=element('details',undefined,'fd-item');
+    section.append(element('summary','Side '+sheet.side+' · '+sheet.machine+' · Saved Side Sheet'));
+    for(const [key,label] of Object.entries({receivedDate:'Received',gauge:'Gauge',jaw:'Jaw',fixture:'Fixture',preferred:'Insert',programRef:'Program',programRev:'Revision',evidence:'Trial evidence',problem:'Problem',solution:'Solution'})){
+      if(sheet[key])section.append(element('p',label+' · '+sheet[key]));
+    }
+    if(sheet.tools.length)section.append(table(['Tool No.','Tool','Holder','Insert code','Brand','Grade','Tip radius'],sheet.tools));
+    out.append(section);
+  }
+  const photos=element('div',undefined,'owner-history-files');
+  for(const file of job.files){
+    const card=element('article'), preview=element('div');
+    const label=file.caption||file.name;
+    const image=['jpeg','png','webp'].includes(file.type);
+    const open=action(image?'View photo':'Open saved file',async()=>{
+      open.disabled=true;preview.textContent='Loading…';
+      try{
+        const result=(await request({jobId:job.id,photo:{id:file.id,source:file.source,kind:file.kind}})).file;
+        if(image&&['image/jpeg','image/png','image/webp'].includes(result.mime)){
+          const img=element('img');img.alt=label;img.src='data:'+result.mime+';base64,'+result.bytes;preview.replaceChildren(img);
+        }else if(['application/pdf','application/octet-stream'].includes(result.mime)){
+          const data=new Uint8Array(Array.from(atob(result.bytes),x=>x.charCodeAt(0)));
+          const url=URL.createObjectURL(new Blob([data],{type:result.mime}));
+          const link=element('a','Download '+result.name);link.href=url;link.download=result.name;
+          link.onclick=()=>setTimeout(()=>URL.revokeObjectURL(url),30000);preview.replaceChildren(link);
+        }else throw Error('Saved file type unavailable.');
+      }catch(error){preview.textContent=error.message;}
+      finally{open.disabled=false;}
+    });
+    card.append(element('strong',label),element('p',[file.kind,file.side&&'Side '+file.side,file.machine].filter(Boolean).join(' · ')),open,preview);photos.append(card);
+  }
+  out.append(panel('Saved Photos & Documents',photos.childElementCount?photos:element('p','No saved files.')));
+  for(const row of job.records){
+    const info=element('details',undefined,'fd-item');
+    info.append(element('summary',[row.title,row.machine,row.side&&'Side '+row.side].filter(Boolean).join(' · ')));
+    for(const value of [row.program&&'Program '+row.program,row.revision&&'Revision '+row.revision,row.notes,row.reason,row.trial,row.quality])
+      if(value)info.append(element('p',value));
+    if(row.link){const link=element('a','Open company file');link.href=row.link;link.target='_blank';link.rel='noopener noreferrer';info.append(link);}
+    out.append(info);
+  }
+  return out;
+}
+export function jobHistoryPanel(records,request){
+  const label=element('label','Search completed jobs'),filter=element('input'),results=element('div'), detail=element('div');
+  filter.type='search';filter.placeholder='Job, PO, Company or Drawing No.';label.append(filter);
+  let page=0,selection=0;
   const draw=()=>{
-    const query=filter.value.trim().toLowerCase();
-    const jobs=(records??[]).filter(row=>[row.name,row.po,row.drawing,row.part,row.machine].some(v=>String(v??'').toLowerCase().includes(query)));
-    results.replaceChildren(table(['Date','Machine','Job','PO','Part','Drawing','Good pcs','Reject','Cycle','Setup','Run time'],
-      jobs.map(r=>[r.date,r.machine,r.name,r.po,r.part,r.drawing,number(r.good),number(r.rejected),
-        number(r.cycleSeconds,' sec'),number(r.setupMinutes,' min'),number(r.runMinutes,' min')])));
+    const query=filter.value.trim().toLowerCase(), size=25;
+    const jobs=(records??[]).filter(row=>[row.name,row.po,row.drawing,row.part,row.machine,row.company].some(v=>String(v??'').toLowerCase().includes(query)));
+    results.replaceChildren();
+    for(const job of jobs.slice(page*size,(page+1)*size)){
+      const open=action(job.name,async()=>{
+        const token=++selection;
+        detail.textContent='Loading saved Job File…';
+        try{const result=await request({jobId:job.id});if(token===selection)detail.replaceChildren(fileView(result.job,request));}
+        catch(error){if(token===selection)detail.textContent=error.message;}
+      });
+      const row=element('article',undefined,'fd-item');
+      row.append(open,element('p',[job.po,job.drawing,job.machine,job.status,job.date].filter(Boolean).join(' · ')));results.append(row);
+    }
+    if(!jobs.length)results.append(element('p','No completed jobs found.'));
+    if(page>0)results.append(action('Previous',()=>{page--;draw();}));
+    if((page+1)*size<jobs.length)results.append(action('Next',()=>{page++;draw();}));
   };
-  filter.addEventListener('input',draw);draw();
-  return panel('Job History',label,results);
+  filter.addEventListener('input',()=>{page=0;selection++;detail.replaceChildren();draw();});draw();
+  return panel('Completed Job History',label,results,detail);
 }
